@@ -201,6 +201,7 @@ body.light-mode .logo img { filter: invert(1); }
 
 .github-card img,
 .linkedin-card img {
+  filter: invert(1);
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -389,4 +390,5 @@ body.light-mode .footer-socials img { filter: invert(1); }
     padding: 1rem 0.5rem;
   }
 }
+
 
