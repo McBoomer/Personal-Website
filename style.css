@@ -201,11 +201,16 @@ body.light-mode .logo img { filter: invert(1); }
 
 .github-card img,
 .linkedin-card img {
-  filter: invert(1);
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  object-fit: cover;
+  object-fit: contain;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  backface-visibility: hidden;
+  transform: translateZ(0);
 }
 
 .github-card a,
@@ -384,3 +389,4 @@ body.light-mode .footer-socials img { filter: invert(1); }
     padding: 1rem 0.5rem;
   }
 }
+
