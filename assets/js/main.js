@@ -36,6 +36,8 @@
 })();
 
 (() => {
+  // bloom: a tiny copy of the sharks, stretched back up by the gpu. the stretch itself is the blur,
+  // so there's no css filter to recompute on every frame or every scroll
   const src = document.querySelector("canvas.sharks");
   if (!src) return;
 
@@ -47,25 +49,19 @@
   const ctx = bloom.getContext("2d");
   if (!ctx) return;
 
-  const draw = () => {
-    if (src.width && document.documentElement.dataset.sharks !== "off") {
-      const w = Math.max(1, src.width >> 2);
-      const h = Math.max(1, src.height >> 2);
-
-      if (bloom.width !== w || bloom.height !== h) {
-        bloom.width = w;
-        bloom.height = h;
-      }
-
-      bloom.dataset.theme = src.dataset.theme || "";
-      ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(src, 0, 0, w, h);
+  // only copy when the engine actually painted a new frame
+  src.addEventListener("paint", () => {
+    if (!src.width || document.documentElement.dataset.sharks === "off") return;
+    const w = Math.max(1, src.width >> 3);
+    const h = Math.max(1, src.height >> 3);
+    if (bloom.width !== w || bloom.height !== h) {
+      bloom.width = w;
+      bloom.height = h;
     }
-
-    requestAnimationFrame(draw);
-  };
-
-  requestAnimationFrame(draw);
+    bloom.dataset.theme = src.dataset.theme || "";
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(src, 0, 0, w, h);
+  });
 })();
 
 (() => {
@@ -137,51 +133,48 @@
 })();
 
 (() => {
-  const elements = [...document.querySelectorAll(
-    ".bar, .hero, .status, .intro, .aside, .aside-note, .row, footer, article > *"
-  )];
-  if (!elements.length) return;
+  // reveal: things fade in and slide down into place one at a time, in page order
+  const root = document.documentElement;
+  const items = [...document.querySelectorAll("main > :not(article), article > *")];
+  const showAll = () => items.forEach((el) => el.classList.add("in"));
 
-  const showAll = () => elements.forEach((el) => el.classList.add("visible"));
-  const reducedMotion = window.matchMedia &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  if (reducedMotion) {
+  if (!items.length || !root.classList.contains("js")) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
     showAll();
     return;
   }
 
-  elements.forEach((el) => el.setAttribute("data-animate", ""));
+  const order = new Map(items.map((el, i) => [el, i]));
+  const queue = [];
+  let timer = 0;
 
-  // Keep the content usable in older browsers and if observer setup fails.
-  if (typeof window.IntersectionObserver !== "function") {
-    requestAnimationFrame(showAll);
-    return;
-  }
+  const next = () => {
+    const el = queue.shift();
+    if (!el) {
+      timer = 0;
+      return;
+    }
+    el.classList.add("in");
+    // drop the gpu hint once it has landed so we don't keep dozens of layers around
+    el.addEventListener("transitionend", () => (el.style.willChange = "auto"), { once: true });
+    // a long backlog (fast scrolling) drains faster so nothing lags behind the scroll
+    timer = setTimeout(next, queue.length > 5 ? 30 : 85);
+  };
 
-  let observer;
-  try {
-    observer = new window.IntersectionObserver((entries) => {
-      // Batch class/style changes to one frame to avoid extra layout work.
-      const visible = entries.filter((entry) => entry.isIntersecting);
-      if (!visible.length) return;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      io.unobserve(e.target);
+      e.target.style.willChange = "opacity, transform";
+      queue.push(e.target);
+    }
+    queue.sort((x, y) => order.get(x) - order.get(y));
+    if (!timer && queue.length) timer = setTimeout(next, 0);
+  }, { rootMargin: "0px 0px -6% 0px" });
 
-      requestAnimationFrame(() => {
-        visible.forEach((entry) => {
-          const el = entry.target;
-          const siblings = el.parentElement ? [...el.parentElement.children] : [];
-          const index = Math.max(0, siblings.indexOf(el));
-          el.style.transitionDelay = `${Math.min(index * 45, 180)}ms`;
-          el.classList.add("visible");
-          observer.unobserve(el);
-        });
-      });
-    }, { threshold: 0.05 });
-
-    elements.forEach((el) => observer.observe(el));
-  } catch (e) {
-    showAll();
-  }
+  items.forEach((el) => io.observe(el));
+  // safety net: never leave anything invisible
+  addEventListener("pagehide", showAll);
 })();
 
 window.addEventListener("load", () => {
