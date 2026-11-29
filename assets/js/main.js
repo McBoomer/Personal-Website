@@ -45,11 +45,12 @@
   src.after(bloom);
 
   const ctx = bloom.getContext("2d");
+  if (!ctx) return;
 
   const draw = () => {
     if (src.width && document.documentElement.dataset.sharks !== "off") {
-      const w = src.width >> 2;
-      const h = src.height >> 2;
+      const w = Math.max(1, src.width >> 2);
+      const h = Math.max(1, src.height >> 2);
 
       if (bloom.width !== w || bloom.height !== h) {
         bloom.width = w;
@@ -57,6 +58,7 @@
       }
 
       bloom.dataset.theme = src.dataset.theme || "";
+      ctx.clearRect(0, 0, w, h);
       ctx.drawImage(src, 0, 0, w, h);
     }
 
@@ -64,42 +66,6 @@
   };
 
   requestAnimationFrame(draw);
-})();
-
-(() => {
-  let target = scrollY;
-  let running = false;
-
-  const max = () => document.documentElement.scrollHeight - innerHeight;
-
-  const step = () => {
-    const d = target - scrollY;
-
-    if (Math.abs(d) < 1) {
-      scrollTo(0, target);
-      running = false;
-      return;
-    }
-
-    scrollTo(0, scrollY + d * 0.35);
-    requestAnimationFrame(step);
-  };
-
-  addEventListener("wheel", (e) => {
-    if (e.ctrlKey || e.defaultPrevented) return;
-
-    e.preventDefault();
-
-    if (!running) target = scrollY;
-
-    const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1;
-    target = Math.max(0, Math.min(max(), target + e.deltaY * unit));
-
-    if (!running) {
-      running = true;
-      requestAnimationFrame(step);
-    }
-  }, { passive: false });
 })();
 
 (() => {
@@ -171,37 +137,51 @@
 })();
 
 (() => {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    document.querySelectorAll(
-      ".bar, .hero, .status, .intro, .row, footer, article > *"
-    ).forEach((el) => el.classList.add("visible"));
+  const elements = [...document.querySelectorAll(
+    ".bar, .hero, .status, .intro, .aside, .aside-note, .row, footer, article > *"
+  )];
+  if (!elements.length) return;
+
+  const showAll = () => elements.forEach((el) => el.classList.add("visible"));
+  const reducedMotion = window.matchMedia &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  if (reducedMotion) {
+    showAll();
     return;
   }
 
-  const elements = document.querySelectorAll(
-    ".bar, .hero, .status, .intro, .row, footer, article > *"
-  );
+  elements.forEach((el) => el.setAttribute("data-animate", ""));
 
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
+  // Keep the content usable in older browsers and if observer setup fails.
+  if (typeof window.IntersectionObserver !== "function") {
+    requestAnimationFrame(showAll);
+    return;
+  }
 
-      const siblings = [...entry.target.parentElement.children];
-      const index = siblings.indexOf(entry.target);
+  let observer;
+  try {
+    observer = new window.IntersectionObserver((entries) => {
+      // Batch class/style changes to one frame to avoid extra layout work.
+      const visible = entries.filter((entry) => entry.isIntersecting);
+      if (!visible.length) return;
 
-      entry.target.style.transitionDelay = `${Math.min(index * 100, 400)}ms`;
-      entry.target.classList.add("visible");
+      requestAnimationFrame(() => {
+        visible.forEach((entry) => {
+          const el = entry.target;
+          const siblings = el.parentElement ? [...el.parentElement.children] : [];
+          const index = Math.max(0, siblings.indexOf(el));
+          el.style.transitionDelay = `${Math.min(index * 45, 180)}ms`;
+          el.classList.add("visible");
+          observer.unobserve(el);
+        });
+      });
+    }, { threshold: 0.05 });
 
-      observer.unobserve(entry.target);
-    });
-  }, {
-    threshold: 0.08
-  });
-
-  elements.forEach((el) => {
-    el.setAttribute("data-animate", "");
-    observer.observe(el);
-  });
+    elements.forEach((el) => observer.observe(el));
+  } catch (e) {
+    showAll();
+  }
 })();
 
 window.addEventListener("load", () => {
