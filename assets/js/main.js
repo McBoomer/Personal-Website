@@ -21,8 +21,10 @@
   const root = document.documentElement;
   const button = document.getElementById("sharks-toggle");
   if (!button) return;
+
   const sync = () => button.setAttribute("aria-pressed", String(root.dataset.sharks !== "off"));
   sync();
+
   button.addEventListener("click", () => {
     const next = root.dataset.sharks === "off" ? "on" : "off";
     root.dataset.sharks = next;
@@ -36,21 +38,31 @@
 (() => {
   const src = document.querySelector("canvas.sharks");
   if (!src) return;
+
   const bloom = document.createElement("canvas");
   bloom.className = "sharks sharks-bloom";
   bloom.setAttribute("aria-hidden", "true");
   src.after(bloom);
+
   const ctx = bloom.getContext("2d");
 
   const draw = () => {
     if (src.width && document.documentElement.dataset.sharks !== "off") {
-      const w = src.width >> 2, h = src.height >> 2;
-      if (bloom.width !== w || bloom.height !== h) { bloom.width = w; bloom.height = h; }
+      const w = src.width >> 2;
+      const h = src.height >> 2;
+
+      if (bloom.width !== w || bloom.height !== h) {
+        bloom.width = w;
+        bloom.height = h;
+      }
+
       bloom.dataset.theme = src.dataset.theme || "";
       ctx.drawImage(src, 0, 0, w, h);
     }
+
     requestAnimationFrame(draw);
   };
+
   requestAnimationFrame(draw);
 })();
 
@@ -100,6 +112,7 @@
     hour: "numeric",
     minute: "2-digit",
   });
+
   const hourOf = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Toronto",
     hour: "numeric",
@@ -143,30 +156,75 @@
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
   let t = 0;
+
   setInterval(() => {
     t += 1;
+
     const produce = 0.5 + 0.35 * Math.sin(t / 23);
     const consume = 0.5 + 0.35 * Math.cos(t / 17);
+
     if (Math.random() < produce && push - pop < size) push += 1;
     if (Math.random() < consume && push > pop) pop += 1;
+
     draw();
   }, 220);
+})();
+
+(() => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.querySelectorAll(
+      ".bar, .hero, .status, .intro, .row, footer, article > *"
+    ).forEach((el) => el.classList.add("visible"));
+    return;
+  }
+
+  const elements = document.querySelectorAll(
+    ".bar, .hero, .status, .intro, .row, footer, article > *"
+  );
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+
+      const siblings = [...entry.target.parentElement.children];
+      const index = siblings.indexOf(entry.target);
+
+      entry.target.style.transitionDelay = `${Math.min(index * 100, 400)}ms`;
+      entry.target.classList.add("visible");
+
+      observer.unobserve(entry.target);
+    });
+  }, {
+    threshold: 0.08
+  });
+
+  elements.forEach((el) => {
+    el.setAttribute("data-animate", "");
+    observer.observe(el);
+  });
 })();
 
 window.addEventListener("load", () => {
   setTimeout(() => {
     const weight = document.getElementById("weight");
     const load = document.getElementById("load");
+
     if (!weight && !load) return;
 
     const nav = performance.getEntriesByType("navigation")[0];
+
     if (weight) {
       let bytes = nav ? nav.transferSize || nav.encodedBodySize || 0 : 0;
+
       for (const r of performance.getEntriesByType("resource")) {
         bytes += r.transferSize || r.encodedBodySize || 0;
       }
-      if (bytes > 0) weight.textContent = (bytes / 1024).toFixed(1) + " kb";
+
+      if (bytes > 0) {
+        weight.textContent = (bytes / 1024).toFixed(1) + " kb";
+      }
     }
+
     if (load && nav && nav.loadEventEnd > 0) {
       load.textContent = Math.round(nav.loadEventEnd - nav.startTime) + " ms";
     }
