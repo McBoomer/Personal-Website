@@ -146,11 +146,7 @@
   const reducedMotion = window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  if (reducedMotion) {
-    showAll();
-    return;
-  }
-
+  // Reduced motion still gets the staggered fade (CSS drops the slide); only parallax is skipped.
   elements.forEach((el) => el.setAttribute("data-animate", ""));
 
   // Keep the content usable in older browsers and if observer setup fails.
@@ -160,28 +156,31 @@
   }
 
   let observer;
+  let first = true;
   try {
     observer = new window.IntersectionObserver((entries) => {
-      // Batch class/style changes to one frame to avoid extra layout work.
+      // Entries arrive in document order, so the stagger runs top to bottom.
       const visible = entries.filter((entry) => entry.isIntersecting);
       if (!visible.length) return;
+      const step = first ? 80 : 50;
+      const cap = first ? 1200 : 300;
+      first = false;
 
       requestAnimationFrame(() => {
-        visible.forEach((entry) => {
+        visible.forEach((entry, i) => {
           const el = entry.target;
-          const siblings = el.parentElement ? [...el.parentElement.children] : [];
-          const index = Math.max(0, siblings.indexOf(el));
-          el.style.transitionDelay = `${Math.min(index * 45, 180)}ms`;
+          el.style.transitionDelay = `${Math.min(i * step, cap)}ms`;
           el.classList.add("visible");
           observer.unobserve(el);
         });
       });
-    }, { threshold: 0.05 });
+    }, { threshold: 0.05, rootMargin: "0px 0px -5% 0px" });
 
     elements.forEach((el) => observer.observe(el));
   } catch (e) {
     showAll();
   }
+
 })();
 
 window.addEventListener("load", () => {
