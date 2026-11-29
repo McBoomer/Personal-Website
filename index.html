@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>muadh khan</title>
+  <meta name="description" content="computer science @ toronto metropolitan university · c++, concurrency and low-level systems">
+  <meta name="theme-color" content="#dfe3e8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="muadh khan">
+  <meta property="og:description" content="computer science @ toronto metropolitan university · c++, concurrency and low-level systems">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 13h14M3.5 13c2-1 4-4.5 4.5-10 1.5 3 4 6.5 6 10' fill='none' stroke='%233f6680' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script>
+    // apply the saved theme before the page paints, so there's no flash
+    try {
+      const t = localStorage.getItem("theme");
+      if (t) document.documentElement.dataset.theme = t;
+      const sh = localStorage.getItem("sharks");
+      if (sh) document.documentElement.dataset.sharks = sh;
+    } catch (e) {}
+  </script>
+</head>
+<body class="home">
+  <main>
+    <div class="bar">
+      <span class="path"><a href="./">~</a><span class="sep">/</span><span class="here">muadh</span><span class="cursor"></span></span>
+      <span class="tools">
+        <a href="./" aria-current="page">about</a>
+        <a href="writing/">writing</a>
+        <button id="theme" aria-label="toggle dark mode"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button><button id="sharks-toggle" aria-label="toggle sharks" aria-pressed="true"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M1 13h14M3.5 13c2-1 4-4.5 4.5-10 1.5 3 4 6.5 6 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+      </span>
+    </div>
+
+    <div class="hero">
+      <svg class="ring" viewBox="0 0 22 22" aria-hidden="true">
+        <title>a tiny spsc queue: 8 slots, one producer, one consumer</title>
+        <circle cx="11" cy="3" r="2"/><circle cx="16.66" cy="5.34" r="2"/>
+        <circle cx="19" cy="11" r="2"/><circle cx="16.66" cy="16.66" r="2"/>
+        <circle cx="11" cy="19" r="2"/><circle cx="5.34" cy="16.66" r="2"/>
+        <circle cx="3" cy="11" r="2"/><circle cx="5.34" cy="5.34" r="2"/>
+      </svg>
+      <h1>muadh khan</h1>
+    </div>
+
+    <p class="status">
+      <span class="dot"></span>
+      <span>markham, on</span> · <span id="clock">--:--</span> · <span id="mood">around</span>
+    </p>
+
+    <p class="intro">
+      hi, i'm muadh. i study computer science at
+      <a class="org" href="https://www.torontomu.ca"><img src="https://www.google.com/s2/favicons?domain=torontomu.ca&sz=32" alt="" onerror="this.remove()">toronto metropolitan university</a>
+      and spend most of my time in c++ and low-level systems, chasing <em>fewer cache misses</em>
+      and faster code.
+    </p>
+
+    <div class="row">
+      <span class="label">now</span>
+      <div>
+        <div class="entry">
+          <div class="line"><span>administrative assistant, hitech clouds</span></div>
+          <p class="desc">integrating agentic ai into resume field parsing for job matching.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="label">reading</span>
+      <div>
+        <div class="entry reading" tabindex="0">
+          <div class="line"><span>currently reading: Stroustrup, B. (2022). <a href="https://www.stroustrup.com/tour3.html"><i>A tour of C++</i> (3rd ed.)</a>. Addison-Wesley.</span></div>
+          <p class="desc">reading next: Pikus, F. G. (2021). <a href="https://www.packtpub.com/product/the-art-of-writing-efficient-programs/9781800208117"><i>The art of writing efficient programs</i></a>. Packt.</p>
+          <p class="desc reading-note">(yes, i am actually reading these)</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="label">built</span>
+      <div>
+        <div class="entry pinned-entry">
+          <div class="line">
+            <a href="https://github.com/McBoomer">spsc lock-free fifo</a>
+            <span class="leader"></span>
+            <span class="pin" aria-label="Pinned project">pinned</span>
+            <span class="stat">3.39b items/s</span>
+          </div>
+          <p class="desc">a lock-free, wait-free queue in c++20. <a href="writing/spsc-fifo/">how it works →</a></p>
+        </div>
+        <div class="entry">
+          <div class="line">
+            <a href="https://github.com/McBoomer/mcp-behavioural-diff">mcp behavioural diff</a>
+            <span class="leader"></span>
+            <span class="stat">1,539-line diff → 1 alert</span>
+          </div>
+          <p class="desc">runs two versions of an mcp server under the same tool calls and reports what changed on the wire. <a href="writing/mcp-behavioural-diff/">read more →</a></p>
+        </div>
+        <div class="entry">
+          <div class="line">
+            <a href="writing/rbc-fraud-training/">rbc fraud investigation training</a>
+            <span class="leader"></span>
+            <span class="stat">cps412 · team of 5</span>
+          </div>
+          <p class="desc">design for an ai-assisted training simulator for new rbc fraud investigators. java, mysql, llms. <a href="writing/rbc-fraud-training/">read the design →</a></p>
+        </div>
+        <!-- copy this block for each new project
+        <div class="entry">
+          <div class="line">
+            <a href="https://github.com/McBoomer/REPO">project name</a>
+            <span class="leader"></span>
+            <span class="stat">the number that proves it</span>
+          </div>
+          <p class="desc">one line on what it does.</p>
+        </div>
+        -->
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="label">writing</span>
+      <div>
+        <div class="entry pinned-entry">
+          <div class="line">
+            <a href="writing/spsc-fifo/">spsc lock-free, wait-free c++20 fifo</a>
+            <span class="leader"></span>
+            <span class="pin" aria-label="Pinned writing">pinned</span>
+            <time datetime="2026-11-28">nov 2026</time>
+          </div>
+        </div>
+        <div class="entry">
+          <div class="line">
+            <a href="writing/mcp-behavioural-diff/">mcp behavioural diff</a>
+            <span class="leader"></span>
+            <time datetime="2026-11-19">nov 2026</time>
+          </div>
+        </div>
+        <div class="entry">
+          <div class="line">
+            <a href="writing/rbc-fraud-training/">rbc fraud investigation training: design analysis</a>
+            <span class="leader"></span>
+            <time datetime="2026-04-06">apr 2026</time>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <span class="label">elsewhere</span>
+      <div class="elsewhere">
+        <a href="https://github.com/McBoomer">github ↗</a>
+        <a href="https://www.linkedin.com/in/muadhkhan">linkedin ↗</a>
+        <a href="mailto:you@example.com">email ↗</a>
+      </div>
+    </div>
+
+    <footer>
+      <span>© 2026 muadh khan · markham ON</span>
+      <span><span id="weight">-- kb</span> · <span id="load">-- ms</span></span>
+    </footer>
+  </main>
+
+  <!-- ascii sharks: change the cast or sizes here (whale, greathammer, hammerhead, tiger, thresher, classic, mako, nurse, zebra) -->
+  <canvas class="sharks" aria-hidden="true" data-sharks="whale:0.95,greathammer:0.85,hammerhead:0.75"></canvas>
+  <script src="assets/js/main.js"></script>
+  <script src="assets/js/sharks.js" defer></script>
+</body>
+</html>

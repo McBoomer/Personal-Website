@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>writing · muadh khan</title>
+  <meta name="description" content="notes on c++, concurrency and low-level systems">
+  <meta name="theme-color" content="#dfe3e8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 13h14M3.5 13c2-1 4-4.5 4.5-10 1.5 3 4 6.5 6 10' fill='none' stroke='%233f6680' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="../assets/css/style.css">
+  <script>
+    try {
+      const t = localStorage.getItem("theme");
+      if (t) document.documentElement.dataset.theme = t;
+      const sh = localStorage.getItem("sharks");
+      if (sh) document.documentElement.dataset.sharks = sh;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <main>
+    <div class="bar">
+      <span class="path"><a href="../">~</a><span class="sep">/</span><a href="../">muadh</a><span class="sep">/</span><span class="here">writing</span><span class="cursor"></span></span>
+      <span class="tools">
+        <a href="../">about</a>
+        <a href="./" aria-current="page">writing</a>
+        <button id="theme" aria-label="toggle dark mode"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button><button id="sharks-toggle" aria-label="toggle sharks" aria-pressed="true"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M1 13h14M3.5 13c2-1 4-4.5 4.5-10 1.5 3 4 6.5 6 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+      </span>
+    </div>
+
+    <p class="intro">
+      what i'm learning, mostly c++, concurrency and the hardware underneath.
+      writing it down is how i find out whether i actually understand it.
+    </p>
+
+    <p class="aside">
+      my own notes and current understanding. if something's wrong,
+      <a href="mailto:you@example.com">please tell me</a>.
+    </p>
+
+    <div class="row">
+      <span class="label">2026</span>
+      <div>
+        <div class="entry">
+          <div class="line">
+            <a href="spsc-fifo/">spsc lock-free, wait-free c++20 fifo</a>
+            <span class="leader"></span>
+            <time datetime="2026-11-28">nov 28</time>
+          </div>
+          <p class="desc">a queue, two cores, zero locks, 3.39 billion items a second.</p>
+        </div>
+        <div class="entry">
+          <div class="line">
+            <a href="mcp-behavioural-diff/">mcp behavioural diff</a>
+            <span class="leader"></span>
+            <time datetime="2026-11-19">nov 19</time>
+          </div>
+          <p class="desc">differential runtime analysis for mcp servers. detects behavioural change, not malice.</p>
+        </div>
+        <div class="entry">
+          <div class="line">
+            <a href="rbc-fraud-training/">rbc fraud investigation training: design analysis</a>
+            <span class="leader"></span>
+            <time datetime="2026-04-06">apr 6</time>
+          </div>
+          <p class="desc">a team design for training new fraud investigators with simulations and llm feedback.</p>
+        </div>
+        <!-- newest first. copy this block for each new post:
+        <div class="entry">
+          <div class="line">
+            <a href="POST-SLUG/">post title</a>
+            <span class="leader"></span>
+            <time datetime="2026-12-01">dec 1</time>
+          </div>
+          <p class="desc">one line on what it's about.</p>
+        </div>
+        -->
+      </div>
+    </div>
+
+    <footer>
+      <span>© 2026 muadh khan</span>
+      <a href="../">cd ~</a>
+    </footer>
+  </main>
+
+  <canvas class="sharks" aria-hidden="true" data-sharks="whale:0.95,greathammer:0.85,hammerhead:0.75"></canvas>
+  <script src="../assets/js/main.js"></script>
+  <script src="../assets/js/sharks.js" defer></script>
+</body>
+</html>
