@@ -1,4 +1,4 @@
-// theme toggle: flips light/dark and remembers the choice
+
 (() => {
   const root = document.documentElement;
   const button = document.getElementById("theme");
@@ -17,7 +17,6 @@
   });
 })();
 
-// shark toggle: hides the ascii sharks and remembers the choice
 (() => {
   const root = document.documentElement;
   const button = document.getElementById("sharks-toggle");
@@ -34,7 +33,6 @@
   });
 })();
 
-// shark bloom: copy the shark canvas at quarter size into a blurred layer each frame
 (() => {
   const src = document.querySelector("canvas.sharks");
   if (!src) return;
@@ -56,30 +54,35 @@
   requestAnimationFrame(draw);
 })();
 
-// smooth wheel scrolling: glide toward the target and ease off as it gets close
 (() => {
   let target = scrollY;
   let running = false;
+
   const max = () => document.documentElement.scrollHeight - innerHeight;
 
   const step = () => {
     const d = target - scrollY;
-    if (Math.abs(d) < 0.5) {
-      scrollTo({ top: target, behavior: "instant" });
+
+    if (Math.abs(d) < 1) {
+      scrollTo(0, target);
       running = false;
       return;
     }
-    // instant, or the css scroll-behavior would fight this loop. smaller factor = longer, softer deceleration
-    scrollTo({ top: scrollY + d * 0.2, behavior: "instant" });
+
+    scrollTo(0, scrollY + d * 0.35);
     requestAnimationFrame(step);
   };
 
   addEventListener("wheel", (e) => {
-    if (e.ctrlKey || e.defaultPrevented) return; // leave pinch/ctrl zoom alone
+    if (e.ctrlKey || e.defaultPrevented) return;
+
     e.preventDefault();
-    if (!running) target = scrollY; // pick up keyboard/scrollbar moves
+
+    if (!running) target = scrollY;
+
     const unit = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1;
     target = Math.max(0, Math.min(max(), target + e.deltaY * unit));
+
     if (!running) {
       running = true;
       requestAnimationFrame(step);
@@ -87,7 +90,6 @@
   }, { passive: false });
 })();
 
-// local time in toronto, plus a guess at what i'm doing right now
 (() => {
   const clock = document.getElementById("clock");
   const mood = document.getElementById("mood");
@@ -122,8 +124,6 @@
   setInterval(tick, 15000);
 })();
 
-// a tiny spsc ring buffer: 8 slots, one producer, one consumer, never full
-// or empty for long. the same idea as the queue in the write-up.
 (() => {
   const slots = [...document.querySelectorAll(".ring circle")];
   if (!slots.length) return;
@@ -145,7 +145,6 @@
   let t = 0;
   setInterval(() => {
     t += 1;
-    // producer and consumer speeds drift, so the ring slowly fills and drains
     const produce = 0.5 + 0.35 * Math.sin(t / 23);
     const consume = 0.5 + 0.35 * Math.cos(t / 17);
     if (Math.random() < produce && push - pop < size) push += 1;
@@ -154,7 +153,6 @@
   }, 220);
 })();
 
-// page weight and load time, measured by the browser
 window.addEventListener("load", () => {
   setTimeout(() => {
     const weight = document.getElementById("weight");
