@@ -625,8 +625,9 @@ body.home {
   pointer-events: none;
   font-family: var(--mono);
   opacity: 0.4;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 45%);
+  /* eased fade so the top edge melts into the page instead of showing individual glyphs */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.03) 10%, rgba(0,0,0,0.12) 20%, rgba(0,0,0,0.3) 30%, rgba(0,0,0,0.55) 40%, rgba(0,0,0,0.8) 50%, #000 60%);
+  mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.03) 10%, rgba(0,0,0,0.12) 20%, rgba(0,0,0,0.3) 30%, rgba(0,0,0,0.55) 40%, rgba(0,0,0,0.8) 50%, #000 60%);
   mix-blend-mode: screen;
 }
 
