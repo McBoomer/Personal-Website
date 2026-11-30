@@ -57,8 +57,7 @@
         bloom.height = h;
       }
 
-      const theme = src.dataset.theme || "";
-      if (bloom.dataset.theme !== theme) bloom.dataset.theme = theme;
+      bloom.dataset.theme = src.dataset.theme || "";
       ctx.clearRect(0, 0, w, h);
       ctx.drawImage(src, 0, 0, w, h);
     }
