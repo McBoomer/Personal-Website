@@ -183,6 +183,49 @@
 
 })();
 
+// Views + hearts via a free shared counter. Nothing is stored in the browser.
+(() => {
+  const API = "https://abacus.jasoncameron.dev";
+  const NS = "muadhkhan-dev";
+  const count = (op, key) =>
+    fetch(`${API}/${op}/${NS}/${key}`)
+      .then((r) => (r.ok ? r.json() : { value: 0 }))
+      .then((d) => d.value || 0)
+      .catch(() => null);
+  const fmt = (n) => (n == null ? "–" : n.toLocaleString("en-US"));
+
+  // On a post: count the view once per page load.
+  const post = location.pathname.match(/\/writing\/([\w-]+)\/?$/);
+  if (post) addEventListener("load", () => count("hit", `views-${post[1]}`), { once: true });
+
+  // On the writing list: show views + a heart per post.
+  document.querySelectorAll("a[data-slug]").forEach((a) => {
+    const slug = a.dataset.slug;
+    const meta = document.createElement("span");
+    meta.className = "meta";
+    meta.innerHTML =
+      `<span class="views">– views</span>` +
+      `<button class="heart" type="button" aria-label="like this post" aria-pressed="false">` +
+      `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M8 14s-5.5-3.4-5.5-7.4A3 3 0 0 1 8 4.2a3 3 0 0 1 5.5 2.4C13.5 10.6 8 14 8 14z"/></svg>` +
+      `<span class="likes">–</span></button>`;
+    a.closest(".line").append(meta);
+
+    const views = meta.querySelector(".views");
+    const likes = meta.querySelector(".likes");
+    const heart = meta.querySelector(".heart");
+    count("get", `views-${slug}`).then((n) => (views.textContent = `${fmt(n)} views`));
+    count("get", `likes-${slug}`).then((n) => (likes.textContent = fmt(n)));
+
+    // One like per page load; the counter can't go down, so no unlike.
+    heart.addEventListener("click", () => {
+      if (heart.disabled) return;
+      heart.disabled = true;
+      heart.setAttribute("aria-pressed", "true");
+      count("hit", `likes-${slug}`).then((n) => n != null && (likes.textContent = fmt(n)));
+    });
+  });
+})();
+
 window.addEventListener("load", () => {
   setTimeout(() => {
     const weight = document.getElementById("weight");

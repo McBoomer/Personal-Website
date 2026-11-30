@@ -287,6 +287,40 @@ a:hover {
   transform: translateY(-5px);
 }
 
+.meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.heart {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.heart svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  transition: fill 0.2s ease, transform 0.2s ease;
+}
+
+.heart:hover,
+.heart[aria-pressed="true"] { color: var(--accent); }
+.heart[aria-pressed="true"] { cursor: default; }
+.heart[aria-pressed="true"] svg { fill: var(--accent); stroke: var(--accent); transform: scale(1.15); }
+
 .stat,
 time {
   font-size: 12px;
