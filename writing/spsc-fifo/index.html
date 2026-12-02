@@ -84,11 +84,12 @@
         i claim it's lock free which is decernable through the increase in throughput, but what about wait free?
         lock-free algorithms guarantee that at least one thread makes progress at any time, while wait-free algorithms guarantee
         that every thread finishes its operation in a bounded number of steps.
-
+      <p>
         i made it lock-free and wait-free by giving the producer and consumer one cursor each that only they write, so no mutex
         or compare-and-swap is needed and every push or pop finishes in a fixed number of steps. release/acquire ordering keeps
         it correct, and cached cursors, 128-byte padding and power-of-two masking make it fast.
-
+      </p>
+      <p>
         one cursor per side: only the producer writes the push cursor and only the consumer writes the pop cursor, so nothing is shared for writing and no lock or compare-and-swap is needed.
         wait-free: there are no retry loops, so every push or pop either succeeds or returns "full" or "empty" in a fixed number of steps.
         release/acquire: the writer publishes its cursor with a release store and the reader picks it up with an acquire load, so the item written before the cursor is always visible after it.
