@@ -87,7 +87,7 @@
         (<a href="https://github.com/CharlesFrasch/cppcon2023">code</a>). improvements were made on top of his final version (fifo5):
       </p>
       <ul>
-        <li>power-of-two size, and a bitwise and in place of <code>%</code>.</li>
+        <li>power-of-two size, and a bitwise AND in place of <code>%</code>.</li>
         <li>128-byte padding for all hot variables, the fifo class and the ring, to ensure threads do not access the same cache line.</li>
         <li>grouped (bulk) <code>try_push_n</code> and <code>try_pop_n</code>. one notification is sent per group of items, rather than per item.</li>
         <li><code>try_emplace</code> constructs items in situ. strong exception safety is provided and <code>[[nodiscard]]</code> ensures the return value of key functions is not ignored.</li>
