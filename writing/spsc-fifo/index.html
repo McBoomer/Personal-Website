@@ -93,6 +93,8 @@
         one cursor per side: only the producer writes the push cursor and only the consumer writes the pop cursor, so nothing is shared for writing and no lock or compare-and-swap is needed.
         wait-free: there are no retry loops, so every push or pop either succeeds or returns "full" or "empty" in a fixed number of steps.
         release/acquire: the writer publishes its cursor with a release store and the reader picks it up with an acquire load, so the item written before the cursor is always visible after it.
+      </p>
+      <p>
         cached cursors: each side keeps a private copy of the other side's cursor and only rereads the real one when the ring looks full or empty, which avoids most cross-core traffic.
         128-byte padding: the two cursors sit on separate cache lines, so the two cores don't keep stealing the same line from each other.
         power-of-two masking: the capacity is a power of two, so the slot is found with a one-cycle index & mask instead of a slow divide.
