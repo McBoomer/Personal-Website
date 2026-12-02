@@ -81,13 +81,30 @@
       <p>
         a single-producer, single-consumer c++20 lock-free queue. it is bound to two cores on windows and
         has a throughput of 103 million items/s for single items and 3.39 billion for 256-item groups (1 batch needs only 1 signal).
+        i claim it's lock free which is decernable through the increase in throughput, but what about wait free?
+        lock-free algorithms guarantee that at least one thread makes progress at any time, while wait-free algorithms guarantee
+        that every thread finishes its operation in a bounded number of steps.
+      <p>
+        i made it lock-free and wait-free by giving the producer and consumer one cursor each that only they write, so no mutex
+        or compare-and-swap is needed and every push or pop finishes in a fixed number of steps. release/acquire ordering keeps
+        it correct, and cached cursors, 128-byte padding and power-of-two masking make it fast.
+      </p>
+      <p>
+        one cursor per side: only the producer writes the push cursor and only the consumer writes the pop cursor, so nothing is shared for writing and no lock or compare-and-swap is needed.
+        wait-free: there are no retry loops, so every push or pop either succeeds or returns "full" or "empty" in a fixed number of steps.
+        release/acquire: the writer publishes its cursor with a release store and the reader picks it up with an acquire load, so the item written before the cursor is always visible after it.
+      </p>
+      <p>
+        cached cursors: each side keeps a private copy of the other side's cursor and only rereads the real one when the ring looks full or empty, which avoids most cross-core traffic.
+        128-byte padding: the two cursors sit on separate cache lines, so the two cores don't keep stealing the same line from each other.
+        power-of-two masking: the capacity is a power of two, so the slot is found with a one-cycle index & mask instead of a slow divide.
       </p>
       <p>
         the base code was developed from charles frasch's 2023 cppcon presentation, <em>spsc lock-free, wait-free fifo from the ground up</em>
         (<a href="https://github.com/CharlesFrasch/cppcon2023">code</a>). improvements were made on top of his final version (fifo5):
       </p>
       <ul>
-        <li>power-of-two size, and a bitwise and in place of <code>%</code>.</li>
+        <li>power-of-two size, and a bitwise AND in place of <code>%</code>.</li>
         <li>128-byte padding for all hot variables, the fifo class and the ring, to ensure threads do not access the same cache line.</li>
         <li>grouped (bulk) <code>try_push_n</code> and <code>try_pop_n</code>. one notification is sent per group of items, rather than per item.</li>
         <li><code>try_emplace</code> constructs items in situ. strong exception safety is provided and <code>[[nodiscard]]</code> ensures the return value of key functions is not ignored.</li>
