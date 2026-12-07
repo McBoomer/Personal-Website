@@ -65,6 +65,11 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  scrollbar-width: none;
+}
+
+html::-webkit-scrollbar {
+  display: none;
 }
 
 body {
@@ -75,7 +80,10 @@ body {
   font-size: 17px;
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
-  transition: background-color 0.3s ease, color 0.3s ease;
+  overflow-x: hidden;
+  /* faint dot grid behind every page */
+  background-image: radial-gradient(var(--rule) 1px, transparent 1px);
+  background-size: 22px 22px;
 }
 
 ::selection {
@@ -114,9 +122,13 @@ a:hover {
   font-size: 16px;
   color: var(--muted);
   margin-bottom: 44px;
+  /* the reveal animation gives every block its own layer, so lift the bar or the hero covers the theme menu */
+  position: relative;
+  z-index: 20;
 }
 
 .tools {
+  position: relative;
   flex: 1;
   display: flex;
   align-items: center;
@@ -149,6 +161,10 @@ a:hover {
 #theme:hover,
 #sharks-toggle:hover {
   color: var(--accent);
+}
+
+#sharks-toggle {
+  margin-left: 10px;
 }
 
 /* ---------- hero ---------- */
@@ -190,53 +206,12 @@ a:hover {
   margin-bottom: 20px;
 }
 
-.intro em {
-  color: var(--accent);
-  font-style: normal;
-}
-
-/* ---------- labelled rows ---------- */
-.row {
-  display: grid;
-  grid-template-columns: 124px 1fr;
-  gap: 0 8px;
-  padding: 18px 0;
-  border-top: 1px dashed var(--rule);
-}
-
-.label {
-  font-size: 14px;
-  color: var(--accent);
-}
-
-.label::before {
-  content: "# ";
-  color: var(--faint);
-}
-
 .entry {
   margin-bottom: 14px;
 }
 
 .entry:last-child {
   margin-bottom: 0;
-}
-
-.entry.pinned-entry {
-  margin-left: -12px;
-  padding: 8px 10px 8px 12px;
-  border-left: 2px solid var(--accent);
-  border-radius: 0 4px 4px 0;
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
-}
-
-.pin {
-  font-size: 10px;
-  line-height: 1.4;
-  color: var(--accent);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  white-space: nowrap;
 }
 
 .line {
@@ -496,7 +471,6 @@ figcaption b {
 
 .fig text { fill: var(--fg); }
 .fig .muted { fill: var(--muted); }
-.fig .faint { fill: var(--faint); }
 .fig .bold { font-weight: 600; }
 .fig .rule { stroke: var(--rule); fill: none; }
 .fig .bar { fill: var(--faint); }
@@ -525,23 +499,11 @@ figcaption b {
   .bar {
     margin-bottom: 32px;
   }
-
-  .row {
-    grid-template-columns: 1fr;
-  }
-
-  .label {
-    padding-bottom: 6px;
-  }
-
-  .aside {
-    margin-top: 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dot { animation: none; }
-  body, a, .app { transition: none; }
+  a, .app { transition: none; }
 }
 
 .aside-note {
@@ -587,26 +549,12 @@ body.home {
   }
 }
 
-#sharks-toggle {
-  margin-left: 10px;
-}
-
 :root[data-sharks="off"] #sharks-toggle {
   opacity: 0.45;
 }
 
 :root[data-sharks="off"] .sharks {
   display: none;
-}
-
-.tools {
-  position: relative;
-}
-
-/* the reveal animation gives every block its own layer, so lift the bar or the hero covers the theme menu */
-.bar {
-  position: relative;
-  z-index: 20;
 }
 
 /* the little theme menu, right edge under the theme button (shark button + its 10px margin sit to its right) */
@@ -659,24 +607,6 @@ body.home {
   color: var(--fg);
 }
 
-
-
-html {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-html::-webkit-scrollbar,
-body::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-body {
-  overflow-x: hidden;
-}
-
 [data-animate] {
   opacity: 0;
   transform: translateY(16px);
@@ -695,13 +625,6 @@ body {
     transform: none;
     transition: opacity 0.6s ease;
   }
-}
-
-
-/* ---------- faint dot grid behind every page ---------- */
-body {
-  background-image: radial-gradient(var(--rule) 1px, transparent 1px);
-  background-size: 22px 22px;
 }
 
 .status b {
@@ -730,7 +653,7 @@ section h2 {
   margin: 0 0 16px;
 }
 
-/* projects: numbered cards, two across */
+/* projects: cards, two across */
 .cards {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -784,9 +707,46 @@ section h2 {
   min-width: 0;
 }
 
-.logo-sm {
-  width: 24px;
-  margin-right: -4px; /* .item's 16px gap is a bit wide next to a small logo */
+/* work: hover or tap the row to slide the details open */
+.work {
+  outline: none;
+}
+
+.work .drop {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.35s ease, opacity 0.25s ease;
+}
+
+.work:hover .drop,
+.work:focus-within .drop {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.work .drop > ul {
+  overflow: hidden;
+  min-height: 0;
+  margin: 0;
+  padding-left: 94px; /* lines the bullets up past the 60px tile + 16px gap */
+}
+
+.work .drop li {
+  margin: 4px 0;
+}
+
+@media (max-width: 560px) {
+  .work .drop > ul { padding-left: 20px; }
+}
+
+.work:focus-visible .what {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+}
+
+.work:focus-within .app {
+  transform: rotate(-8deg) scale(1.06);
 }
 
 .item .stat {
@@ -878,6 +838,8 @@ section h2 {
 /* light bloom on the selected pad only: tinted fill and a soft glow, the line and text stay as they are */
 .cpu .node.on .pad { fill: color-mix(in srgb, var(--accent) 30%, var(--code-bg)); filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 60%, transparent)); }
 .cpu .node.on .pad-hole { fill: color-mix(in srgb, var(--accent) 45%, var(--bg)); stroke: var(--accent); }
+
+.cpu svg.idle .pulse { animation-play-state: paused !important; } /* beats the animation shorthands below */
 
 @keyframes signal {
   to { stroke-dashoffset: -20; }

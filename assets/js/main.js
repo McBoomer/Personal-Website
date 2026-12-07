@@ -1,4 +1,3 @@
-
 (() => {
   const root = document.documentElement;
   const button = document.getElementById("sharks-toggle");
@@ -109,7 +108,7 @@
 
 (() => {
   const elements = [...document.querySelectorAll(
-    ".bar, .hero, .status, .intro, .links, section, .aside, .aside-note, .row, footer, article > *"
+    ".bar, .hero, .status, .intro, .links, section, .aside, .aside-note, footer, article > *"
   )];
   if (!elements.length) return;
 

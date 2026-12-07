@@ -178,6 +178,10 @@
     io.observe(svg);
   }
 
+  // pause the moving signal while the chip is off screen, so the svg stops repainting
+  if ("IntersectionObserver" in window)
+    new IntersectionObserver(([e]) => svg.classList.toggle("idle", !e.isIntersecting)).observe(svg);
+
   // ---- interaction ----
   const name = document.getElementById("skill-name");
   const list = document.getElementById("skill-list");
@@ -207,6 +211,7 @@
 
   // scrolling past the chip steps through the skills, top to bottom
   const onScroll = () => {
+    if (svg.classList.contains("idle")) return; // off screen: skip the layout read
     const r = svg.getBoundingClientRect();
     const vh = innerHeight;
     if (r.bottom < 0 || r.top > vh) return;
