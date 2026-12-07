@@ -1,24 +1,6 @@
 
 (() => {
   const root = document.documentElement;
-  const button = document.getElementById("theme");
-  if (!button) return;
-
-  const current = () =>
-    root.dataset.theme ||
-    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-
-  button.addEventListener("click", () => {
-    const next = current() === "dark" ? "light" : "dark";
-    root.dataset.theme = next;
-    try {
-      localStorage.setItem("theme", next);
-    } catch (e) {}
-  });
-})();
-
-(() => {
-  const root = document.documentElement;
   const button = document.getElementById("sharks-toggle");
   if (!button) return;
 
@@ -32,6 +14,54 @@
     try {
       localStorage.setItem("sharks", next);
     } catch (e) {}
+  });
+})();
+
+// The theme button opens a small theme menu. "default" is the slate theme, "dark" is pure black.
+(() => {
+  const root = document.documentElement;
+  const button = document.getElementById("theme");
+  if (!button) return;
+
+  const THEMES = [["default", "dark"], ["dark", "black"], ["light", "light"]];
+  const menu = Object.assign(document.createElement("div"), { className: "theme-menu", role: "menu" });
+  const items = THEMES.map(([label, value]) => {
+    const b = Object.assign(document.createElement("button"), { textContent: label, type: "button" });
+    b.setAttribute("role", "menuitemradio");
+    b.addEventListener("click", () => {
+      root.dataset.theme = value;
+      try { localStorage.setItem("theme", value); } catch (e) {}
+      close();
+      button.focus();
+    });
+    menu.append(b);
+    return [b, value];
+  });
+  button.after(menu);
+
+  button.setAttribute("aria-label", "theme");
+  button.setAttribute("aria-haspopup", "menu");
+  button.setAttribute("aria-expanded", "false");
+
+  const isOpen = () => menu.classList.contains("open");
+  const open = () => {
+    const now = root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    items.forEach(([b, v]) => b.setAttribute("aria-checked", String(v === now)));
+    menu.classList.add("open");
+    button.setAttribute("aria-expanded", "true");
+  };
+  const close = () => {
+    menu.classList.remove("open");
+    button.setAttribute("aria-expanded", "false");
+  };
+
+  button.addEventListener("click", (e) => {
+    e.stopPropagation();
+    isOpen() ? close() : open();
+  });
+  document.addEventListener("click", (e) => isOpen() && !menu.contains(e.target) && close());
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isOpen()) { close(); button.focus(); }
   });
 })();
 

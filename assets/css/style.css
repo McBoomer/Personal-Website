@@ -37,6 +37,19 @@
   }
 }
 
+/* pure black, picked from the theme menu */
+:root[data-theme="black"] {
+  --bg: #000;
+  --fg: #e4e4e4;
+  --muted: #8a8a8a;
+  --faint: #3a3a3a;
+  --rule: #1a1a1a;
+  --code-bg: #0c0c0c;
+  --accent: #cfcfcf;
+  --live: #9a9a9a;
+  color-scheme: dark;
+}
+
 /* one font everywhere (code blocks stay monospace). swap --font to change the whole site */
 :root {
   --font: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
@@ -585,6 +598,67 @@ body.home {
 :root[data-sharks="off"] .sharks {
   display: none;
 }
+
+.tools {
+  position: relative;
+}
+
+/* the reveal animation gives every block its own layer, so lift the bar or the hero covers the theme menu */
+.bar {
+  position: relative;
+  z-index: 20;
+}
+
+/* the little theme menu, right edge under the theme button (shark button + its 10px margin sit to its right) */
+.theme-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 14px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  padding: 3px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--bg);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  transform-origin: top right;
+  opacity: 0;
+  transform: translateY(-4px) scale(0.92);
+  visibility: hidden;
+  transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2), visibility 0s 0.18s;
+}
+
+.theme-menu.open {
+  opacity: 1;
+  transform: none;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.theme-menu button {
+  background: none;
+  border: 0;
+  border-radius: 5px;
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.theme-menu button:hover,
+.theme-menu button:focus-visible {
+  background: var(--code-bg);
+  color: var(--fg);
+  outline: none;
+}
+
+.theme-menu button[aria-checked="true"] {
+  color: var(--fg);
+}
+
 
 
 html {
