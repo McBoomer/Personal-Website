@@ -16,13 +16,17 @@
   });
 })();
 
-// The theme button opens a small theme menu. "default" is the slate theme, "dark" is pure black.
+// The theme button opens a small theme menu. "default" is pure black, "aqua" is the dark slate blue.
 (() => {
   const root = document.documentElement;
   const button = document.getElementById("theme");
   if (!button) return;
 
-  const THEMES = [["default", "dark"], ["dark", "black"], ["light", "light"]];
+  const THEMES = [["default", "black"], ["aqua", "dark"], ["light", "light"]];
+  // keep the phone browser bar the same colour as the page
+  const bar = document.querySelector('meta[name="theme-color"]');
+  const syncBar = () => bar && bar.setAttribute("content", getComputedStyle(document.body).backgroundColor);
+  syncBar();
   const menu = Object.assign(document.createElement("div"), { className: "theme-menu", role: "menu" });
   const items = THEMES.map(([label, value]) => {
     const b = Object.assign(document.createElement("button"), { textContent: label, type: "button" });
@@ -36,6 +40,7 @@
       void document.body.offsetHeight;
       document.body.style.display = "";
       scrollTo(0, y);
+      syncBar();
       try { localStorage.setItem("theme", value); } catch (e) {}
       close();
       button.focus();
@@ -51,7 +56,7 @@
 
   const isOpen = () => menu.classList.contains("open");
   const open = () => {
-    const now = root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    const now = root.dataset.theme || "black";
     items.forEach(([b, v]) => b.setAttribute("aria-checked", String(v === now)));
     menu.classList.add("open");
     button.setAttribute("aria-expanded", "true");
