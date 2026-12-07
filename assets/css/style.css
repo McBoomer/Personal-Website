@@ -70,7 +70,7 @@ body {
 }
 
 main {
-  max-width: 760px;
+  max-width: 680px;
   margin: 0 auto;
   padding: 56px 28px 48px;
 }
@@ -100,7 +100,7 @@ a:hover {
   align-items: center;
   font-size: 16px;
   color: var(--muted);
-  margin-bottom: 72px;
+  margin-bottom: 44px;
 }
 
 .tools {
@@ -141,7 +141,7 @@ a:hover {
 /* ---------- hero ---------- */
 .hero {
   font-family: var(--serif);
-  font-size: 68px;
+  font-size: 58px;
   line-height: 1.05;
   font-weight: 400;
   letter-spacing: -1px;
@@ -502,7 +502,7 @@ figcaption b {
   }
 
   .hero {
-    font-size: 44px;
+    font-size: 40px;
   }
 
   main {
@@ -510,7 +510,7 @@ figcaption b {
   }
 
   .bar {
-    margin-bottom: 52px;
+    margin-bottom: 32px;
   }
 
   .row {
@@ -708,6 +708,11 @@ section h2 {
 .item .what {
   flex: 1;
   min-width: 0;
+}
+
+.logo-sm {
+  width: 24px;
+  margin-right: -4px; /* .item's 16px gap is a bit wide next to a small logo */
 }
 
 .item .stat {
