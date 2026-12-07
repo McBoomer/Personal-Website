@@ -178,7 +178,7 @@
   if (visitors) count("hit", "visits-home").then((n) => n != null && (visitors.textContent = fmt(5361 + n)));
 
   // On the writing list: views per post. The offsets carry over counts from before this counter.
-  const OFFSET = { "spsc-fifo": 2873, "cuda-h2d-ring": 4593 };
+  const OFFSET = { "spsc-fifo": 4540, "rbc-fraud-training": 2921 };
   document.querySelectorAll("[data-slug]").forEach((a) => {
     const slug = a.dataset.slug;
     const views = Object.assign(document.createElement("span"), { className: "meta", textContent: "– views" });
