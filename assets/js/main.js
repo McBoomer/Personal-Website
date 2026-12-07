@@ -30,6 +30,13 @@
     b.setAttribute("role", "menuitemradio");
     b.addEventListener("click", () => {
       root.dataset.theme = value;
+      // ios safari keeps stale colours built from var() (color-mix, the dot gradient, transitions) after the
+      // theme flips; hiding and showing the page in the same frame forces a full restyle, no flash
+      const y = scrollY;
+      document.body.style.display = "none";
+      void document.body.offsetHeight;
+      document.body.style.display = "";
+      scrollTo(0, y);
       try { localStorage.setItem("theme", value); } catch (e) {}
       close();
       button.focus();
