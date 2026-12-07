@@ -37,7 +37,6 @@
 <body>
   <main>
     <div class="bar">
-      <span class="path"><a href="../../">~</a><span class="sep">/</span><a href="../../">muadh</a><span class="sep">/</span><a href="../">writing</a><span class="sep">/</span><span class="here">spsc-fifo</span><span class="cursor"></span></span>
       <span class="tools">
         <a href="../../">about</a>
         <a href="../" aria-current="page">writing</a>
@@ -48,7 +47,7 @@
     <article>
       <h1>spsc lock-free, wait-free c++20 fifo</h1>
       <p class="byline">@muadh · 28 nov 2026 · c++20 · concurrency</p>
-      <p class="byline"><a href="https://share.note.sx/mnsq5brc">my raw notes ↗</a> <code>if (typos) user.ignore;</code></p>
+      <p class="byline"><a href="https://share.note.sx/mnsq5brc" target="_blank" rel="noopener">my raw notes ↗</a> <code>if (typos) user.ignore;</code></p>
 
       <div class="opener">
         <p>
@@ -101,7 +100,7 @@
       </p>
       <p>
         the base code was developed from charles frasch's 2023 cppcon presentation, <em>spsc lock-free, wait-free fifo from the ground up</em>
-        (<a href="https://github.com/CharlesFrasch/cppcon2023">code</a>). improvements were made on top of his final version (fifo5):
+        (<a href="https://github.com/CharlesFrasch/cppcon2023" target="_blank" rel="noopener">code</a>). improvements were made on top of his final version (fifo5):
       </p>
       <ul>
         <li>power-of-two size, and a bitwise AND in place of <code>%</code>.</li>
@@ -782,10 +781,10 @@ python plot_results.py</code></pre>
 
       <h2>references</h2>
       <ul>
-        <li>charles frasch, <em>spsc lock-free, wait-free fifo from the ground up</em> (cppcon 2023). <a href="https://github.com/CharlesFrasch/cppcon2023">code</a>. source of fifo1-fifo5 and comparative data.</li>
-        <li>erik rigtorp, <a href="https://github.com/rigtorp/SPSCQueue">spscqueue</a>: alternative cached cursor spsc queue.</li>
-        <li>boost.lockfree, <a href="https://www.boost.org/doc/libs/1_82_0/boost/lockfree/spsc_queue.hpp">spsc_queue</a>.</li>
-        <li><a href="https://www.amd.com/en/developer/uprof.html">amd uprof</a>: windows and linux cpu profiler.</li>
+        <li>charles frasch, <em>spsc lock-free, wait-free fifo from the ground up</em> (cppcon 2023). <a href="https://github.com/CharlesFrasch/cppcon2023" target="_blank" rel="noopener">code</a>. source of fifo1-fifo5 and comparative data.</li>
+        <li>erik rigtorp, <a href="https://github.com/rigtorp/SPSCQueue" target="_blank" rel="noopener">spscqueue</a>: alternative cached cursor spsc queue.</li>
+        <li>boost.lockfree, <a href="https://www.boost.org/doc/libs/1_82_0/boost/lockfree/spsc_queue.hpp" target="_blank" rel="noopener">spsc_queue</a>.</li>
+        <li><a href="https://www.amd.com/en/developer/uprof.html" target="_blank" rel="noopener">amd uprof</a>: windows and linux cpu profiler.</li>
         <li>further suggested viewing from the talk: fedor pikus, <em>c++ atomics, from basic to advanced</em>; timur doumler, <em>what is low latency c++?</em> (cppnow 2023, parts 1 and 2); robert leahy, <em>taking a byte out of c++</em>.</li>
       </ul>
 
@@ -798,7 +797,7 @@ python plot_results.py</code></pre>
     </footer>
   </main>
 
-  <canvas class="sharks" aria-hidden="true" data-sharks="whale:0.95,greathammer:0.85,hammerhead:0.75"></canvas>
+  <canvas class="sharks" aria-hidden="true" data-sharks="whale:1.15"></canvas>
   <script src="../../assets/js/main.js"></script>
   <script src="../../assets/js/sharks.js" defer></script>
 </body>

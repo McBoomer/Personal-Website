@@ -18,6 +18,8 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap">
   <link rel="stylesheet" href="../assets/css/style.css">
   <script>
     try {
@@ -31,7 +33,6 @@
 <body>
   <main>
     <div class="bar">
-      <span class="path"><a href="../">~</a><span class="sep">/</span><a href="../">muadh</a><span class="sep">/</span><span class="here">writing</span><span class="cursor"></span></span>
       <span class="tools">
         <a href="../">about</a>
         <a href="./" aria-current="page">writing</a>
@@ -39,69 +40,67 @@
       </span>
     </div>
 
-    <p class="intro">
-      what i'm learning, mostly c++, concurrency and the hardware underneath.
-      writing it down is how i find out whether i actually understand it.
-    </p>
-
-    <p class="aside">
-      my own notes and current understanding. if something's wrong,
-      <a href="mailto:muadh123khan@gmail.com">please tell me</a>.
-    </p>
-
-    <div class="row">
-      <span class="label">in progress</span>
-      <div>
-        <div class="entry">
-          <div class="line">
-            <span>cpu↔gpu streaming over lock-free rings</span>
-            <span class="leader"></span>
-            <span class="stat">amd rocm</span>
-          </div>
-          <p class="desc">i'm adding cpu↔gpu streaming over lock-free rings on amd rocm. write-up coming.</p>
+    <section>
+      <h2>what i've picked up</h2>
+      <figure class="cpu">
+        <svg id="cpu" viewBox="0 0 800 600" role="group" aria-label="a cpu whose traces lead to the skills i picked up from my projects. select one to see the details."></svg>
+        <div class="cpu-panel" aria-live="polite">
+          <b id="skill-name">concurrency</b>
+          <ul id="skill-list"></ul>
+          <p class="desc" id="skill-from"></p>
         </div>
+      </figure>
+      <p class="intro under-cpu">
+        what i'm learning, mostly c++, concurrency and the hardware underneath.
+        writing it down is how i find out whether i actually understand it.
+      </p>
+      <p class="aside">
+        my own notes and current understanding. if something's wrong,
+        <a href="mailto:muadh123khan@gmail.com">please reach out</a>.
+      </p>
+    </section>
+
+    <section>
+      <h2>in progress</h2>
+      <div class="entry">
+        <div class="line">
+          <span data-slug="cuda-h2d-ring">cuda h2d ring</span>
+          <span class="leader"></span>
+          <span class="wip">in progress</span>
+        </div>
+        <p class="desc">part two of the spsc queue: streaming from the cpu to an h100 gpu zero-copy over pcie. write-up coming.</p>
       </div>
-    </div>
+    </section>
 
-    <div class="row">
-      <span class="label">2026</span>
-      <div>
-        <div class="entry">
-          <div class="line">
-            <a href="spsc-fifo/" data-slug="spsc-fifo">spsc lock-free, wait-free c++20 fifo</a>
-            <span class="leader"></span>
-            <time datetime="2026-11-28">nov 28</time>
-          </div>
-          <p class="desc">a queue, two cores, zero locks, 3.39 billion items a second.</p>
+    <section>
+      <h2>articles</h2>
+      <div class="entry">
+        <div class="line">
+          <a href="spsc-fifo/" data-slug="spsc-fifo">spsc lock-free, wait-free c++20 fifo</a>
+          <span class="leader"></span>
+          <time datetime="2026-11-28">nov 28</time>
         </div>
-        <div class="entry">
-          <div class="line">
-            <a href="mcp-behavioural-diff/" data-slug="mcp-behavioural-diff">mcp behavioural diff</a>
-            <span class="leader"></span>
-            <time datetime="2026-11-19">nov 19</time>
-          </div>
-          <p class="desc">differential runtime analysis for mcp servers. detects behavioural change, not malice.</p>
-        </div>
-        <div class="entry">
-          <div class="line">
-            <a href="rbc-fraud-training/" data-slug="rbc-fraud-training">rbc fraud investigation training: design analysis</a>
-            <span class="leader"></span>
-            <time datetime="2026-04-06">apr 6</time>
-          </div>
-          <p class="desc">a team design for training new fraud investigators with simulations and llm feedback.</p>
-        </div>
-        <!-- newest first. copy this block for each new post:
-        <div class="entry">
-          <div class="line">
-            <a href="POST-SLUG/">post title</a>
-            <span class="leader"></span>
-            <time datetime="2026-12-01">dec 1</time>
-          </div>
-          <p class="desc">one line on what it's about.</p>
-        </div>
-        -->
+        <p class="desc">a queue, two cores, zero locks, 3.39 billion items a second.</p>
       </div>
-    </div>
+      <div class="entry">
+        <div class="line">
+          <a href="rbc-fraud-training/" data-slug="rbc-fraud-training">rbc fraud investigation training: design analysis</a>
+          <span class="leader"></span>
+          <time datetime="2026-04-06">apr 6</time>
+        </div>
+        <p class="desc">a team design for training new fraud investigators with simulations and llm feedback.</p>
+      </div>
+      <!-- newest first. copy this block for each new post:
+      <div class="entry">
+        <div class="line">
+          <a href="POST-SLUG/" data-slug="POST-SLUG">post title</a>
+          <span class="leader"></span>
+          <time datetime="2026-12-01">dec 1</time>
+        </div>
+        <p class="desc">one line on what it's about.</p>
+      </div>
+      -->
+    </section>
 
     <footer>
       <span>© 2026 muadh khan</span>
@@ -109,8 +108,9 @@
     </footer>
   </main>
 
-  <canvas class="sharks" aria-hidden="true" data-sharks="whale:0.95,greathammer:0.85,hammerhead:0.75"></canvas>
+  <canvas class="sharks" aria-hidden="true" data-sharks="whale:1.15"></canvas>
   <script src="../assets/js/main.js"></script>
+  <script src="../assets/js/cpu.js"></script>
   <script src="../assets/js/sharks.js" defer></script>
 </body>
 </html>

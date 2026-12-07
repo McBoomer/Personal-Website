@@ -36,39 +36,6 @@
 })();
 
 (() => {
-  const src = document.querySelector("canvas.sharks");
-  if (!src) return;
-
-  const bloom = document.createElement("canvas");
-  bloom.className = "sharks sharks-bloom";
-  bloom.setAttribute("aria-hidden", "true");
-  src.after(bloom);
-
-  const ctx = bloom.getContext("2d");
-  if (!ctx) return;
-
-  const draw = () => {
-    if (src.width && document.documentElement.dataset.sharks !== "off") {
-      const w = Math.max(1, src.width >> 2);
-      const h = Math.max(1, src.height >> 2);
-
-      if (bloom.width !== w || bloom.height !== h) {
-        bloom.width = w;
-        bloom.height = h;
-      }
-
-      bloom.dataset.theme = src.dataset.theme || "";
-      ctx.clearRect(0, 0, w, h);
-      ctx.drawImage(src, 0, 0, w, h);
-    }
-
-    requestAnimationFrame(draw);
-  };
-
-  requestAnimationFrame(draw);
-})();
-
-(() => {
   const clock = document.getElementById("clock");
   const mood = document.getElementById("mood");
   if (!clock) return;
@@ -104,41 +71,8 @@
 })();
 
 (() => {
-  const slots = [...document.querySelectorAll(".ring circle")];
-  if (!slots.length) return;
-
-  const size = slots.length;
-  let push = 3;
-  let pop = 0;
-
-  const draw = () => {
-    slots.forEach((s, i) => {
-      const filled = (i - (pop % size) + size) % size < push - pop;
-      s.classList.toggle("full", filled);
-    });
-  };
-
-  draw();
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-  let t = 0;
-
-  setInterval(() => {
-    t += 1;
-
-    const produce = 0.5 + 0.35 * Math.sin(t / 23);
-    const consume = 0.5 + 0.35 * Math.cos(t / 17);
-
-    if (Math.random() < produce && push - pop < size) push += 1;
-    if (Math.random() < consume && push > pop) pop += 1;
-
-    draw();
-  }, 220);
-})();
-
-(() => {
   const elements = [...document.querySelectorAll(
-    ".bar, .hero, .status, .intro, .aside, .aside-note, .row, footer, article > *"
+    ".bar, .hero, .status, .intro, .links, section, .aside, .aside-note, .row, footer, article > *"
   )];
   if (!elements.length) return;
 
@@ -183,7 +117,7 @@
 
 })();
 
-// Views + hearts via a free shared counter. Nothing is stored in the browser.
+// Views via a free shared counter. Nothing is stored in the browser.
 (() => {
   const API = "https://abacus.jasoncameron.dev";
   const NS = "muadhkhan-dev";
@@ -198,31 +132,17 @@
   const post = location.pathname.match(/\/writing\/([\w-]+)\/?$/);
   if (post) addEventListener("load", () => count("hit", `views-${post[1]}`), { once: true });
 
-  // On the writing list: show views + a heart per post.
-  document.querySelectorAll("a[data-slug]").forEach((a) => {
+  // Home footer: total visitors. 5361 is what the old third-party tracker counted before this one.
+  const visitors = document.getElementById("visitors");
+  if (visitors) count("hit", "visits-home").then((n) => n != null && (visitors.textContent = fmt(5361 + n)));
+
+  // On the writing list: views per post. The offsets carry over counts from before this counter.
+  const OFFSET = { "spsc-fifo": 2873, "cuda-h2d-ring": 4593 };
+  document.querySelectorAll("[data-slug]").forEach((a) => {
     const slug = a.dataset.slug;
-    const meta = document.createElement("span");
-    meta.className = "meta";
-    meta.innerHTML =
-      `<span class="views">– views</span>` +
-      `<button class="heart" type="button" aria-label="like this post" aria-pressed="false">` +
-      `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path d="M8 14s-5.5-3.4-5.5-7.4A3 3 0 0 1 8 4.2a3 3 0 0 1 5.5 2.4C13.5 10.6 8 14 8 14z"/></svg>` +
-      `<span class="likes">–</span></button>`;
-    a.closest(".line").append(meta);
-
-    const views = meta.querySelector(".views");
-    const likes = meta.querySelector(".likes");
-    const heart = meta.querySelector(".heart");
-    count("get", `views-${slug}`).then((n) => (views.textContent = `${fmt(n)} views`));
-    count("get", `likes-${slug}`).then((n) => (likes.textContent = fmt(n)));
-
-    // One like per page load; the counter can't go down, so no unlike.
-    heart.addEventListener("click", () => {
-      if (heart.disabled) return;
-      heart.disabled = true;
-      heart.setAttribute("aria-pressed", "true");
-      count("hit", `likes-${slug}`).then((n) => n != null && (likes.textContent = fmt(n)));
-    });
+    const views = Object.assign(document.createElement("span"), { className: "meta", textContent: "– views" });
+    a.closest(".line").append(views);
+    count("get", `views-${slug}`).then((n) => (views.textContent = `${fmt(n == null ? n : n + (OFFSET[slug] || 0))} views`));
   });
 })();
 
