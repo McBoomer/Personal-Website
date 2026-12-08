@@ -174,7 +174,7 @@ a:hover {
   line-height: 1.05;
   font-weight: 400;
   letter-spacing: -1px;
-  margin: 0 0 26px;
+  margin: 0 0 14px;
 }
 
 .intro {
@@ -1109,6 +1109,25 @@ article h2 {
 .card .docs:hover {
   color: var(--accent);
 }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+  margin-bottom: 40px;
+}
+.status b { color: var(--fg); font-weight: 500; }
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--live);
+  animation: breathe 3s ease-in-out infinite;
+}
+@keyframes breathe { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
 
 /* pinned post in the about writing list */
 .pinned {

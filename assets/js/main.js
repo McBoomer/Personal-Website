@@ -78,7 +78,7 @@
 
 (() => {
   const elements = [...document.querySelectorAll(
-    ".bar, .hero, .intro, .links, section, .aside, .aside-note, footer, article > *"
+    ".bar, .hero, .status, .intro, .links, section, .aside, .aside-note, footer, article > *"
   )];
   if (!elements.length) return;
 
@@ -194,3 +194,13 @@ window.addEventListener("load", () => {
     }
   }, 0);
 });
+
+// toronto clock next to the name
+(() => {
+  const clock = document.getElementById("clock");
+  if (!clock) return;
+  const time = new Intl.DateTimeFormat("en-US", { timeZone: "America/Toronto", hour: "numeric", minute: "2-digit" });
+  const tick = () => { clock.textContent = time.format(new Date()).toLowerCase(); };
+  tick();
+  setInterval(tick, 15000);
+})();
