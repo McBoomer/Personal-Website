@@ -174,30 +174,7 @@ a:hover {
   line-height: 1.05;
   font-weight: 400;
   letter-spacing: -1px;
-  margin: 0 0 14px;
-}
-
-.status {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--muted);
-  margin-bottom: 40px;
-}
-
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--live);
-  animation: breathe 3s ease-in-out infinite;
-}
-
-@keyframes breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+  margin: 0 0 26px;
 }
 
 .intro {
@@ -502,7 +479,6 @@ figcaption b {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dot { animation: none; }
   a, .app { transition: none; }
 }
 
@@ -627,11 +603,6 @@ body.home {
   }
 }
 
-.status b {
-  color: var(--fg);
-  font-weight: 500;
-}
-
 .links {
   display: flex;
   flex-wrap: wrap;
@@ -656,7 +627,7 @@ section h2 {
 /* projects: cards, two across */
 .cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* equal columns even when a footer is long */
   gap: 14px;
 }
 
@@ -1119,6 +1090,7 @@ article h2 {
 
 .card-foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
@@ -1136,4 +1108,14 @@ article h2 {
 
 .card .docs:hover {
   color: var(--accent);
+}
+
+/* pinned post in the about writing list */
+.pinned {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--accent);
+  white-space: nowrap;
 }

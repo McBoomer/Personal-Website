@@ -77,43 +77,8 @@
 })();
 
 (() => {
-  const clock = document.getElementById("clock");
-  const mood = document.getElementById("mood");
-  if (!clock) return;
-
-  const time = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Toronto",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-
-  const hourOf = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Toronto",
-    hour: "numeric",
-    hourCycle: "h23",
-  });
-
-  const guess = (h) =>
-    h < 5 ? "probably still compiling" :
-    h < 9 ? "coffee first" :
-    h < 12 ? "in class or at work" :
-    h < 17 ? "probably debugging" :
-    h < 21 ? "documenting c++" :
-    "up too late";
-
-  const tick = () => {
-    const now = new Date();
-    clock.textContent = time.format(now).toLowerCase();
-    if (mood) mood.textContent = guess(Number(hourOf.format(now)));
-  };
-
-  tick();
-  setInterval(tick, 15000);
-})();
-
-(() => {
   const elements = [...document.querySelectorAll(
-    ".bar, .hero, .status, .intro, .links, section, .aside, .aside-note, footer, article > *"
+    ".bar, .hero, .intro, .links, section, .aside, .aside-note, footer, article > *"
   )];
   if (!elements.length) return;
 
