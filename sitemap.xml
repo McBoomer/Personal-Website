@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://www.muadhkhan.dev/</loc><lastmod>2026-11-29</lastmod></url>
   <url><loc>https://www.muadhkhan.dev/writing/</loc><lastmod>2026-11-28</lastmod></url>
+  <url><loc>https://www.muadhkhan.dev/writing/cuda-h2d-ring/</loc><lastmod>2026-12-07</lastmod></url>
   <url><loc>https://www.muadhkhan.dev/writing/spsc-fifo/</loc><lastmod>2026-11-28</lastmod></url>
   <url><loc>https://www.muadhkhan.dev/writing/rbc-fraud-training/</loc><lastmod>2026-04-06</lastmod></url>
 </urlset>

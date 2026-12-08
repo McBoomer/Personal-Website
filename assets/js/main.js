@@ -158,6 +158,22 @@
 
 })();
 
+// Articles: reading time and the "on this page" list, both built from the article itself.
+(() => {
+  const article = document.querySelector("article");
+  if (!article) return;
+  const time = article.querySelector(".read-time");
+  if (time) time.textContent = `${Math.max(1, Math.round(article.textContent.split(/\s+/).length / 230))} min read`;
+  const list = article.querySelector(".toc ol");
+  if (!list) return;
+  for (const h of article.querySelectorAll("h2")) {
+    h.id ||= h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const li = document.createElement("li");
+    li.append(Object.assign(document.createElement("a"), { href: `#${h.id}`, textContent: h.textContent }));
+    list.append(li);
+  }
+})();
+
 // Views via a free shared counter. Nothing is stored in the browser.
 (() => {
   const API = "https://abacus.jasoncameron.dev";

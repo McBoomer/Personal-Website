@@ -947,3 +947,193 @@ section h2 {
 @keyframes pop {
   to { opacity: 1; }
 }
+
+/* finished projects: a steady green dot */
+.done {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #3fb950;
+}
+
+.done::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3fb950;
+  box-shadow: 0 0 6px #3fb950;
+}
+
+/* ---------- article header: what it was built with, then summary and contents dropdowns ---------- */
+.made-with {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin: 0 0 22px;
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.tool .app {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.tool .app img { width: 24px; height: 24px; }
+.tool .app img[src$="amd.svg"] { width: 32px; }
+.tool .app img[src$="nvidia.svg"] { width: 28px; }
+
+.tool:hover .app {
+  transform: rotate(-8deg) scale(1.06);
+}
+
+/* lets the dropdowns animate their height to auto where the browser supports it */
+:root {
+  interpolate-size: allow-keywords;
+}
+
+.fold {
+  margin: 0 0 12px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  transition: border-color 0.2s ease;
+}
+
+.fold:hover,
+.fold[open] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+}
+
+.fold summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 18px;
+  font-size: 15px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.fold summary::-webkit-details-marker {
+  display: none;
+}
+
+/* a chevron that turns as it opens */
+.fold summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin-top: -4px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 0.3s ease, margin 0.3s ease;
+}
+
+.fold[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+
+.fold::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition: block-size 0.35s ease, content-visibility 0.35s allow-discrete;
+}
+
+.fold[open]::details-content {
+  block-size: auto;
+}
+
+.fold-body {
+  padding: 0 18px 14px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.fold[open] .fold-body {
+  animation: fold-in 0.35s ease;
+}
+
+@keyframes fold-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+.fold-body ul,
+.fold-body ol {
+  margin: 0;
+}
+
+.toc a {
+  text-decoration: none;
+  color: var(--muted);
+}
+
+.toc a:hover {
+  color: var(--accent);
+}
+
+.fold + .opener,
+.fold + .fold + .opener {
+  margin-top: 28px;
+}
+
+article h2 {
+  scroll-margin-top: 24px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold::details-content { transition: none; }
+  .fold[open] .fold-body { animation: none; }
+}
+
+/* project cards: the whole card opens the repo, "read the docs" sits above it in the bottom-right corner */
+.card {
+  position: relative;
+}
+
+.card-link {
+  text-decoration: none;
+}
+
+.card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.card-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.card .docs {
+  position: relative;
+  z-index: 1;
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.card .docs:hover {
+  color: var(--accent);
+}

@@ -83,25 +83,26 @@
     </p>
 
     <nav class="links">
-      <a href="mailto:muadh123khan@gmail.com">email</a>
       <a href="https://github.com/McBoomer" target="_blank" rel="noopener">github</a>
-      <a href="https://www.linkedin.com/in/muadhkhan" target="_blank" rel="noopener">linkedin</a>    </nav>
+      <a href="https://www.linkedin.com/in/muadhkhan" target="_blank" rel="noopener">linkedin</a>
+      <a href="assets/muadh_khan_resume.pdf" target="_blank" rel="noopener" type="application/pdf">resume</a>
+    </nav>
 
     <section>
       <h2>projects</h2>
       <div class="cards">
-        <a class="card project" href="https://github.com/McBoomer/cuda_h2d_ring" target="_blank" rel="noopener">
-          <span class="card-top"><span class="wip">in progress</span><span class="app"><img src="assets/img/nvidia.svg" alt="nvidia"></span></span>
-          <b>cuda h2d ring</b>
+        <div class="card project">
+          <span class="card-top"><span class="done">complete</span><span class="app"><img src="assets/img/nvidia.svg" alt="nvidia"></span></span>
+          <a class="card-link" href="https://github.com/McBoomer/cuda_h2d_ring" target="_blank" rel="noopener"><b>cuda h2d ring</b></a>
           <span class="desc">part two of the spsc queue: pinned memory so the cpu streams to an h100 gpu zero-copy over pcie.</span>
-          <span class="stat">cuda · h100 · zero-copy</span>
-        </a>
-        <a class="card project" href="https://github.com/McBoomer/spsc_lock_free" target="_blank" rel="noopener">
-          <span class="card-top"><span></span><span class="app"><img src="assets/img/amd.svg" alt="amd"></span></span>
-          <b>spsc lock-free fifo</b>
+          <span class="card-foot"><span class="stat">cuda · h100 · zero-copy</span><a class="docs" href="writing/cuda-h2d-ring/">read the docs →</a></span>
+        </div>
+        <div class="card project">
+          <span class="card-top"><span class="done">complete</span><span class="app"><img src="assets/img/amd.svg" alt="amd"></span></span>
+          <a class="card-link" href="https://github.com/McBoomer/spsc_lock_free" target="_blank" rel="noopener"><b>spsc lock-free fifo</b></a>
           <span class="desc">a lock-free, wait-free queue in c++20, pinned to two cores on an amd ryzen.</span>
-          <span class="stat">3.39b items/s</span>
-        </a>
+          <span class="card-foot"><span class="stat">3.39b items/s</span></span>
+        </div>
       </div>
     </section>
 
@@ -136,8 +137,8 @@
     <section>
       <h2>writing</h2>
       <div class="item">
-        <span class="what">cuda h2d ring</span>
-        <span class="wip">in progress</span>
+        <a class="what" href="writing/cuda-h2d-ring/">cuda_h2d_ring: a lock-free cpu-to-gpu queue over pcie</a>
+        <time datetime="2026-12-07">dec 2026</time>
       </div>
       <div class="item">
         <a class="what" href="writing/spsc-fifo/">spsc lock-free, wait-free c++20 fifo</a>

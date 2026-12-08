@@ -64,19 +64,15 @@
     </section>
 
     <section>
-      <h2>in progress</h2>
+      <h2>articles</h2>
       <div class="entry">
         <div class="line">
-          <span>cuda h2d ring</span>
+          <a href="cuda-h2d-ring/">cuda_h2d_ring: a lock-free cpu-to-gpu queue over pcie</a>
           <span class="leader"></span>
-          <span class="wip">in progress</span>
+          <time datetime="2026-12-07">dec 7</time>
         </div>
-        <p class="desc">part two of the spsc queue: streaming from the cpu to an h100 gpu zero-copy over pcie. write-up coming.</p>
+        <p class="desc">part two of the spsc queue: a gpu warp that never exits, 50× faster than copy + launch for small batches.</p>
       </div>
-    </section>
-
-    <section>
-      <h2>articles</h2>
       <div class="entry">
         <div class="line">
           <a href="spsc-fifo/" data-slug="spsc-fifo">spsc lock-free, wait-free c++20 fifo</a>
