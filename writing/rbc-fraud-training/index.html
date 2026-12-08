@@ -56,9 +56,7 @@
       <p>
         Our client has provided a set of requirements that must be fulfilled to ensure a design that thoroughly satisfies
         the needs of each employee and maximize their work throughput with minimal assistance from senior staff. The overall
-        age range of employees is varied greatly and includes people from a diverse array of backgrounds. Thus, it is
-        imperative that accessibility and usability implementations are designed in a way that accommodate their specific
-        needs to provide a seamless user experience. Apart from having a "dated" organization scheme, text-based resources
+        age range of employees is varied greatly and includes people from many different backgrounds. Thus, accessibility and usability features need to be designed around their specific needs so the system is easy for everyone to use. Apart from having a "dated" organization scheme, text-based resources
         are available for employees to review but lack evaluation modules or simulated scenarios. An updated design would
         require an interface overhaul and the inclusion of existing learning resources with modules that provide practice
         scenarios that reflect real-world cases. As the investigations team handles sensitive personal and banking data,
@@ -72,8 +70,7 @@
         The age range of employees in the investigations team is diverse, ranging between 20 and 70 with most over the age
         of 50. Our client has stated the latter having inadequate software experience; often facing difficulties in
         navigating the UI and discerning interface elements, requiring consistent assistance from other staff or the IT
-        department. With a diverse range of employee backgrounds, an adequate design requires that individual needs are
-        satisfied to ensure a seamless experience for all employees that minimizes the need for assistance.
+        department. With a diverse range of employee backgrounds, an adequate design has to meet individual needs so that every employee can use it without needing much help.
       </p>
       <p>The list of all accessibility requirements is as follows:</p>
       <ul>
@@ -163,7 +160,7 @@
       <h2>Proposed Solution</h2>
       <p>
         The Client's current training system is heavily reliant on the company's senior employees as trainers of new staff.
-        This could be identified as an issue because the senior employees who are crucial to the company now are forced to
+        This could be identified as an issue because the senior employees the company depends on are now forced to
         increase their workload which could detriment their own output. They are expected to remove their attention from
         their work and productivity flow to take on trainees.
       </p>
@@ -293,7 +290,7 @@
         encrypt local user data, logs and stored information, this will lower the risk of unauthorized access to the
         system. We use anonymous mock client data which is one of the most important parts, it lowers exposure of personal
         information while still letting trainees practice with realistic scenarios. Finally, the program asks for the
-        user's consent before tracking performance. This aligns with ethical data collection practices.
+        user's consent before tracking performance. This follows ethical data collection practices.
       </p>
       <p>
         Although, the several privacy concerns come from the AI use and data processing. The addition of LLMs introduces
@@ -323,8 +320,7 @@
 
       <h3>Strengths</h3>
       <p>
-        Overall, the architecture of this system is well designed. The use of modular and layered architecture patterns
-        contributes significantly to improving the system's security.
+        Overall, the architecture of this system is well designed. Its modular, layered design makes the system noticeably more secure.
       </p>
       <p>
         Firstly, the separation of concerns achieved through the layered architecture model reduces the overall attack
@@ -332,7 +328,7 @@
         potential security issues. Additionally, this structure simplifies the enforcement of critical security mechanisms
         such as authentication, authorization and logging, since these controls can be centralized within specific layers
         or services. Secondly, the modular layer stack, which consists of loosely coupled components and uses an event
-        driven communication model (observer pattern), enhances security by minimizing unintended data flow between
+        driven communication model (observer pattern), improves security by minimizing unintended data flow between
         components. Interactions between layers are well defined and predictable, the risk of accidental data leakage is
         reduced, and the system becomes easier to audit and maintain. Thirdly, the architecture ensures that only essential
         data is transmitted and stored remotely, while frequently changing data (such as game state) is kept locally on the
@@ -381,14 +377,14 @@
         RSA Token based 2FA. Instead of relying solely on basic email and password authentication, the application should
         use a centralized authentication system (like single sign-on). This ensures that only authorized investigation
         staff can access the system, both on site and remotely, while maintaining consistency with existing organizational
-        security protocols. Secondly, a comprehensive encryption strategy must be implemented. All sensitive data stored
+        security protocols. Secondly, a complete encryption strategy must be implemented. All sensitive data stored
         locally on the client such as: logs, saved progress and user specific settings, should be encrypted using strong
         encryption standards (like AES). Additionally, all communication between the client and external services
         (databases, AI services, etc.) must be secured using encrypted protocols such as HTTPS with TLS. Proper key
         management practices should also be enforced to prevent unauthorized decryption of sensitive information.
       </p>
       <p>
-        Thirdly, the system should introduce robust data sanitization and validation mechanisms, particularly when
+        Thirdly, the system should introduce proper data sanitization and validation mechanisms, particularly when
         interacting with external services like LLMs. Sensitive information (client names, account details, etc.) should be
         filtered or masked before being sent to external APIs. Input validation should also be applied to prevent malicious
         data from entering the system, thereby reducing the risk of attacks such as prompt injection or data manipulation.
@@ -447,8 +443,7 @@
       <p>
         Apart from our client's input, surveying other members of staff may have been a good course of action to take
         before development/deployment, as the first iteration of our design should address as many accessibility
-        requirements as possible. Designing a system that provides all users with the tools needed to facilitate their
-        success is of utmost importance, and such features should be implemented in future updates.
+        requirements as possible. A system should give all of its users the tools they need to succeed, and these features should be added in future updates.
       </p>
 
       <h2>Ethical Considerations</h2>
@@ -517,7 +512,7 @@
         necessary. This improves efficiency and the long-term benefits outweigh the initial implementation costs.
       </p>
       <p>
-        The system is designed to be flexible and adapt to evolving fraud challenges. Our system is designed with easy ways
+        The system is designed to be flexible so it can keep up as fraud changes. Our system is designed with easy ways
         to be updated so as to include new fraudulent cases in training of new hires as time goes on. Overall, the system
         supports sustainability by improving efficiency, reducing workload and adapting to future needs.
       </p>
@@ -556,8 +551,7 @@
         such as AI, deepfakes, voice spoofing, phishing, and cyber attacks, customers are increasingly more vulnerable to
         many types of scams and instances of fraud. Being that our solution would aid in increasing the fraud detection in
         the accounts of RBC clients, customers have an increased likelihood of being better protected from fraud, scams and
-        other extortions. This is all culminating in customers experiencing a decrease in money lost to fraud and increased
-        trust in the bank.
+        other extortions. In the end, customers lose less money to fraud and trust the bank more.
       </p>
       <p>
         <strong>Negative impacts:</strong> In the internal group, the most negatively impacted are the newly hired RBC fraud
@@ -579,14 +573,13 @@
 
       <h2>Implementation Plan</h2>
       <p>
-        Given the high-stakes nature of fraud investigations at Royal Bank of Canada (RBC), the system must be delivered
-        efficiently while remaining adaptable to evolving fraud patterns and organizational needs. The original 24-month
+        Fraud investigations at Royal Bank of Canada (RBC) are high stakes, so the system has to be delivered efficiently and still be able to adapt to new fraud patterns and changing organizational needs. The original 24-month
         timeline has been refined into a more structured and milestone-driven plan spanning 12 to 15 months, with clearly
         defined agile sprints and deliverables.
       </p>
       <p>
-        To ensure flexibility and continuous improvement, we will adopt an Agile/Scrum methodology, delivering incremental
-        updates in 2 to 3 week sprints, grouped into quarterly releases. Each sprint will produce tangible, testable features
+        To stay flexible and keep improving the system, we will adopt an Agile/Scrum methodology, delivering incremental
+        updates in 2 to 3 week sprints, grouped into quarterly releases. Each sprint will produce working, testable features
         that allow stakeholders to track progress and provide feedback early.
       </p>
 
@@ -645,10 +638,10 @@
       <h3>Testing Strategy</h3>
       <p>Testing will occur continuously throughout development:</p>
       <ul>
-        <li><strong>Unit Testing:</strong> Core systems (game loop, database, AI service)</li>
-        <li><strong>Integration Testing:</strong> Communication between layers and external services</li>
-        <li><strong>User Testing:</strong> Conducted quarterly with RBC employees in a sandboxed environment</li>
-        <li><strong>Security Testing:</strong> Focus on data privacy, especially for LLM interactions</li>
+        <li>Unit testing of the core systems (game loop, database, AI service)</li>
+        <li>Integration testing of the communication between layers and external services</li>
+        <li>User testing, conducted quarterly with RBC employees in a sandboxed environment</li>
+        <li>Security testing focused on data privacy, especially for LLM interactions</li>
       </ul>
       <p>Feedback collected during each testing cycle will directly inform subsequent sprints.</p>
 
@@ -661,7 +654,7 @@
         method digital makes it more accessible and efficient.
       </p>
       <p>
-        Reassessing our design has provided us great insight as to how our solution should demonstrate better attention for
+        Reassessing our design showed us how our solution should demonstrate better attention for
         accessibility, potential of equity, functionality, and how our decisions characterize fundamental ethics in software
         development. Certain areas in our design will require overhauls to better serve the investigations team and to set
         an example of positive development practices.

@@ -58,12 +58,16 @@
         <div class="fold-body">
           <ul>
             <li>one gpu warp that never exits reads work from a ring in pinned host memory: no copy call and no kernel launch per batch.</li>
-            <li>on an h100 it is 50× faster than copy + launch and 41× faster than cuda graphs at batch size 1, and 5–6× faster at 8.</li>
-            <li>it holds a flat ~9.4m items/s at every batch size, limited by pcie round trips; above ~128 items per batch the copy engines win, by 3–4× at 2048.</li>
+            <li>on an h100 it is 50× faster than copy + launch and 41× faster than cuda graphs at batch size 1, and 5 to 6× faster at 8.</li>
+            <li>it holds a flat ~9.4m items/s at every batch size, limited by pcie round trips; above ~128 items per batch the copy engines win, by 3 to 4× at 2048.</li>
             <li>correctness rests on two release/acquire pairs at system scope, checked in the ptx, and all 90 runs passed checksum verification.</li>
           </ul>
         </div>
       </details>
+
+      <div class="board-hero">
+        <canvas class="board" role="img" aria-label="a 3d wireframe of a gpu board: the die with the shark logo, memory stacks either side, and small parts around the edge blinking green"></canvas>
+      </div>
 
       <details class="fold toc">
         <summary>on this page</summary>
@@ -85,60 +89,58 @@
         prohibitively expensive in comparison to the actual work done.
       </p>
       <p>
-        whether the data is large or small, <code>cudaMemcpyAsync</code> and kernel launches both incur a small amount of
-        additional cpu driver processing. if a system is constantly sending data to the gpu then the gpu will predominantly
-        spend its time waiting for the next 'instruction'. cuda graphs alleviate this slightly by pre-recording and playing
-        back the copy and kernel operations. however, there is still one call for each batch.
+        every <code>cudaMemcpyAsync</code> and every kernel launch costs some cpu time in the driver, no matter how big or
+        small the data is. if a program keeps sending small batches, the gpu spends most of its time waiting for the next
+        'instruction'. cuda graphs help a bit by recording the copy and kernel once and replaying them, but that is still
+        one call per batch.
       </p>
       <p>
-        what if no per-batch cpu launches were ever made? why not make a single kernel launch and allow that to continually
-        run on the gpu. allow the cpu to then supply data to this kernel via shared memory, as might occur between cpu threads
-        (see my <a href="../spsc-fifo/">spsc-fifo</a> for a similar construction). then honestly evaluate the performance
-        strengths and weaknesses of this.
+        so what if the cpu never launched anything per batch? launch one kernel, leave it running on the gpu, and have the
+        cpu feed it through shared memory the way one cpu thread feeds another (my <a href="../spsc-fifo/">spsc-fifo</a>
+        does exactly that between cpu threads). then measure where that actually helps and where it doesn't.
       </p>
 
       <h2>how it works</h2>
       <p>
-        often i will refer to the cpu as the 'host', and the gpu as the 'device'. these are terms from cuda and are widely
-        used by engineers worldwide.
+        i'll call the cpu the 'host' and the gpu the 'device' from here on. those are cuda's names for them, and most people
+        who write cuda use them.
       </p>
       <p>
-        both the cpu and gpu access a common, pinned and mapped host memory region. the cpu writes data to this and a single,
-        non-terminating gpu warp (typically 32 threads grouped together and executed in lockstep by a gpu's streaming
-        multiprocessor (sm)) reads it directly via pcie.
+        the cpu and gpu both see one region of pinned, mapped host memory. the cpu writes items into it, and a single gpu
+        warp that never exits reads them straight over pcie. (a warp is a group of 32 threads that a streaming
+        multiprocessor, or sm, schedules together.)
       </p>
 
       <figure>
         <a href="img/architecture.png"><img loading="lazy" decoding="async" src="img/architecture.png" width="1344" height="720" alt="architecture: the cpu producer releases tail and writes items into pinned, mapped host memory, which holds a producer line, a consumer line and the ring slots; the gpu consumer, one persistent warp, acquires tail, reads items across pcie gen5 x16 and releases head"></a>
         <figcaption>
-          <b>architecture for cuda_h2d_ring: a single producer and a single non-terminating consumer.</b> both the cpu and gpu access a common ring in host memory. there are no copy or launch operations.
+          <b>architecture for cuda_h2d_ring: a single producer and a single non-terminating consumer.</b> the cpu and gpu share one ring in host memory, so there is no copy and no launch per batch.
         </figcaption>
       </figure>
 
       <h3>pinned and mapped host memory</h3>
       <p>
-        using <code>cudaHostAlloc</code> with the mapped flag provides host memory that is never moved by the operating
-        system and can be directly referenced by the gpu. as such, there are two addresses for the same memory, one for the
-        host and one for the device. consequently there are never any copies.
+        <code>cudaHostAlloc</code> with the mapped flag gives you host memory that the os will never move and that the gpu
+        can address directly. the same memory then has two addresses, one for the host and one for the device, and nothing
+        ever gets copied.
       </p>
       <p>
-        whilst developing this project i discovered that cuda does not support normal c++ atomics, it has its own atomic
-        types. thus there is a challenge for engineers wishing to implement a lock free data transfer between host and device.
+        while building this i found out that gpu code can't use the normal c++ <code>std::atomic</code>. cuda has its own
+        atomic types, which makes a lock-free handoff between host and device a bit awkward.
       </p>
 
-      <h3>how to overcome this</h3>
+      <h3>getting around that</h3>
       <p>
-        we recognise that within our scope there are three distinct locations: the host, the device and the shared memory in
-        host dram. within this shared area we must specify the head and tail counters for our ring. the host and the device
-        each apply their own atomic cast to these. the cpu uses the general purpose c++ <code>std::atomic</code> library and
-        the gpu uses a cuda equivalent, <code>cuda::atomic</code>.
+        there are three places involved: the host, the device, and the shared memory sitting in host dram. the ring's head
+        and tail counters live in the shared memory, and each side uses its own atomic type on them: the cpu uses c++'s
+        <code>std::atomic</code> family and the gpu uses the cuda version, <code>cuda::atomic</code>.
       </p>
-      <p>having now established this, what else is included in our shared memory?</p>
+      <p>what else lives in the shared memory?</p>
 
       <h3>control block</h3>
       <p>
-        the first 256 bytes of it hold various counters. these are divided into two 128-byte lines so that host and device
-        writes never land on the same cache line:
+        the first 256 bytes hold the counters, split into two 128-byte lines so host writes and device writes never land on
+        the same cache line:
       </p>
       <div class="table-wrap">
         <table>
@@ -156,57 +158,55 @@
         </table>
       </div>
       <p>
-        <b>one writer per counter.</b> each counter is only ever updated by either the host or the device. therefore there
-        is never a read-modify-write operation across pcie. such operations need platform support that most x86 hardware
-        doesn't have, and each would involve a complete round trip. simple atomic loads and stores are sufficient.
+        each counter has exactly one writer, either the host or the device, so nothing ever does a read-modify-write across
+        pcie. those need platform support that most x86 systems don't have, and each one would cost a full round trip.
+        plain atomic loads and stores are enough.
       </p>
       <p>
-        <b>producer.</b> the producer is the lock free spsc queue developed as part of my previous cpu project, adapted to
-        work on the shared control block. it maintains a local copy of the gpu's head counter and so only reads across the
-        bus when the ring appears to be full.
+        the producer is the lock-free spsc queue from my last cpu project, changed to work on the shared control block. it
+        keeps a local copy of the gpu's head counter and only reads the real one across the bus when the ring looks full.
       </p>
 
       <h3>consumer: a single non-terminating warp</h3>
       <p>
-        the consumer is a warp of 32 threads. it is launched once with <code>&lt;&lt;&lt;1, 32&gt;&gt;&gt;</code>. lane 0
-        interacts with the control block and all 32 lanes consume data.
+        the consumer is one warp of 32 threads, launched once with <code>&lt;&lt;&lt;1, 32&gt;&gt;&gt;</code>. lane 0 deals
+        with the control block and all 32 lanes read items. it loops through these steps:
       </p>
-      <p>repeatedly:</p>
       <ol>
-        <li><b>poll.</b> lane 0 performs an acquire load of the tail counter and <code>__shfl_sync</code> distributes the value to the other 31 lanes in the warp. only one pcie read is required as opposed to 32.</li>
-        <li><b>idle or drain.</b> if the ring is empty, lane 0 checks the shutdown flag. if it is not set, it increments the heartbeat every 1,024 empty polls and then sleeps for 100 ns. should shutdown be set, lane 0 reads the tail counter once more (as the cpu's final tail update happens before its shutdown update) and then terminates once all items have been consumed.</li>
-        <li><b>read.</b> the warp consumes up to 32 items, one per lane. each lane copies its slot directly from host memory, 16 bytes at a time.</li>
-        <li><b>validate.</b> each lane checks that the item has the correct sequence number and adds a hash of all bytes in the item to a running sum. any validation failures are gathered by <code>__ballot_sync</code>; lane 0 records the index of the first erroneous item and the warp then stops.</li>
-        <li><b>release.</b> <code>__syncwarp()</code> is called and lane 0 then performs a release store of the updated head counter. this lets the cpu re-use the consumed slots.</li>
+        <li>poll: lane 0 does an acquire load of the tail counter and <code>__shfl_sync</code> hands the value to the other 31 lanes, so each poll costs one pcie read instead of 32.</li>
+        <li>idle or drain: if the ring is empty, lane 0 checks the shutdown flag. if shutdown isn't set, it bumps the heartbeat every 1,024 empty polls and sleeps for 100 ns. if it is set, lane 0 reads the tail one more time (the cpu updates tail for the last time before it sets shutdown) and the warp exits once every item has been consumed.</li>
+        <li>read: the warp takes up to 32 items, one per lane, and each lane copies its slot straight from host memory 16 bytes at a time.</li>
+        <li>validate: each lane checks the item's sequence number and adds a hash of its bytes to a running sum. <code>__ballot_sync</code> collects any failures, lane 0 records the index of the first bad item, and the warp stops.</li>
+        <li>release: <code>__syncwarp()</code>, then lane 0 does a release store of the new head counter so the cpu can reuse those slots.</li>
       </ol>
       <p>
-        upon termination, a butterfly reduction (<code>__shfl_xor_sync</code> with offsets 16, 8, 4, 2 and 1) adds up the 32
-        lane hashes. lane 0 then publishes the resulting checksum for the cpu to validate.
+        when the warp exits, a butterfly reduction (<code>__shfl_xor_sync</code> with offsets 16, 8, 4, 2 and 1) adds up the 32
+        lane hashes and lane 0 publishes the checksum for the cpu to compare against its own.
       </p>
       <p>
-        the <code>__syncwarp()</code> in step 5 is an important aspect. a release store only orders the storing thread's own
-        earlier reads. moreover, from volta onwards, the threads in a warp do not necessarily execute in step. without the
-        barrier, lane 0 may release slots that are still being read by lane 17, and the cpu may then overwrite them
-        mid-read.
+        the <code>__syncwarp()</code> in step 5 matters. a release store only orders the storing thread's own earlier reads,
+        and since volta the threads in a warp don't have to run in step. without the barrier, lane 0 could release slots that
+        lane 17 is still reading, and the cpu could overwrite them halfway through the read.
       </p>
 
       <h2>memory ordering over pcie</h2>
       <p>
-        the design relies upon two pairs of release and acquire operations that straddle the pcie bus. i examined the
-        resulting gpu ptx (nvidia's virtual instruction set) to confirm that these survived compilation.
+        the design depends on two release/acquire pairs that cross the pcie bus. i checked the generated ptx (nvidia's
+        virtual instruction set) to make sure both survived compilation.
       </p>
       <ul>
-        <li><b>sending data to the gpu.</b> the cpu writes data and then performs a release store of the tail counter. the gpu performs an acquire load of the tail counter and then reads the data. provided it observes the updated tail, it is guaranteed to also observe the item bytes.</li>
-        <li><b>returning slots to the cpu.</b> having finished reading, the gpu performs a release store of the head counter. the cpu performs an acquire load of the head counter before re-using a slot, so it will never overwrite a slot that the gpu is still reading.</li>
+        <li>sending data to the gpu: the cpu writes the item, then does a release store of the tail counter. the gpu does an acquire load of the tail and then reads the item. if it sees the new tail, it is guaranteed to see the item's bytes too.</li>
+        <li>giving slots back to the cpu: after reading, the gpu does a release store of the head counter. the cpu does an acquire load of head before reusing a slot, so it can never overwrite a slot the gpu is still reading.</li>
       </ul>
       <p>
-        the counters are not <code>std::atomic</code> objects but plain <code>uint64_t</code>s in shared memory. this is
-        because the cpu and gpu compilers don't guarantee the same layout for atomic types. each side therefore wraps the
-        counters in its own <code>atomic_ref</code> when it touches them: <code>std::atomic_ref</code> on the cpu, and
-        <code>cuda::atomic_ref</code> at system scope on the gpu. note that device scope only orders accesses between gpu
-        threads. here, the producer (the cpu) is on the other side of pcie from the gpu consumer.
+        the counters themselves aren't <code>std::atomic</code> objects. they're plain <code>uint64_t</code>s in shared memory,
+        because the cpu and gpu compilers don't promise the same layout for atomic types. each side wraps a counter in its
+        own <code>atomic_ref</code> when it touches it: <code>std::atomic_ref</code> on the cpu, and <code>cuda::atomic_ref</code>
+        at system scope on the gpu. device scope wouldn't work here, because it only orders accesses between gpu threads and
+        the producer is the cpu on the other side of pcie.
       </p>
-      <p>to confirm this, i generated the ptx and analysed every shared counter access:</p>
+
+      <p>here is every shared counter access in the generated ptx:</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -222,48 +222,46 @@
         </table>
       </div>
       <p>
-        interestingly, although my source code places the head release at the end of the loop, in the ptx it appears near
-        the beginning. the compiler had rotated the loop and moved the publish to the start of the next iteration. even so,
-        the release still comes after the warp's reads for that batch, so the ordering holds. on the cpu side, x86's memory
-        model already provides this ordering, so these accesses compile to plain <code>mov</code> instructions. the cost of
-        the ordering is thus paid by the gpu.
+        one odd thing: my source puts the head release at the end of the loop, but in the ptx it shows up near the top. the
+        compiler rotated the loop and moved the publish to the start of the next iteration. the release still comes after
+        that batch's reads, so the ordering is still correct. on the cpu side x86 already gives this ordering, so those
+        accesses compile to plain <code>mov</code> instructions and the gpu is the side that pays for it.
       </p>
 
       <h2>evaluation method</h2>
       <p>
-        the ring was evaluated alongside the two conventional methods. all were built as well as i could build them and every
-        run was fully validated.
+        i compared the ring against the two usual approaches, built each of them as well as i could, and validated every
+        run. all three moved the same 64-byte items and went through the same checks.
       </p>
-      <p>all three methods transferred identical 64-byte items and went through identical validation.</p>
       <div class="table-wrap">
         <table>
           <thead>
             <tr><th>mode</th><th>per batch</th></tr>
           </thead>
           <tbody>
-            <tr><td>ring</td><td>write data to the shared ring and perform a release store of the tail counter. no cuda calls are made</td></tr>
+            <tr><td>ring</td><td>write the items into the shared ring and release-store the tail counter. no cuda calls</td></tr>
             <tr><td>copy + launch</td><td><code>cudaMemcpyAsync</code> from pinned memory, followed by a launch of the verify kernel</td></tr>
-            <tr><td>cuda graph</td><td>as above, but the copy and kernel are captured once and then replayed using <code>cudaGraphLaunch</code></td></tr>
+            <tr><td>cuda graph</td><td>the same copy and kernel, captured once and then replayed with <code>cudaGraphLaunch</code></td></tr>
           </tbody>
         </table>
       </div>
       <p>
-        both baselines use pinned staging memory and 4 staging slots together with events. whilst earlier batches are still
-        being copied and processed, the cpu prepares the next one. a baseline that synchronised after every batch would have
-        been an unfair strawman. as a replayed graph cannot take new kernel arguments, each batch's starting sequence number
-        is stored in a small header that is copied along with the data.
+        both baselines use pinned staging memory with 4 staging slots and events, so the cpu can prepare the next batch
+        while earlier ones are still being copied and processed. syncing after every batch would have made them look worse
+        than they really are. a replayed graph can't take new kernel arguments, so each batch's starting sequence number goes
+        in a small header that gets copied along with the data.
       </p>
       <ul>
-        <li><b>sweep.</b> batch sizes of 1, 8, 32, 128, 512 and 2048 were tested, with between 1 and 20 million items per run (more for larger batches, so every run was long enough to time). for each batch size there were 5 runs of each mode, 90 runs in total. i report the median and the spread.</li>
-        <li><b>timing.</b> the timer starts when the first item is pushed and stops when the last item has been consumed by the gpu, not when the cpu finishes pushing. kernel start-up is excluded by waiting for the first heartbeat.</li>
-        <li><b>validation.</b> every run checked that no item arrived out of order, that every item was consumed, and that the gpu's checksum (a hash of all bytes of all items) matched the cpu's. a watchdog failed the run if the gpu reported an error or made no progress for 2 seconds, so a bug could never hang a rented gpu. all 90 runs passed.</li>
-        <li><b>machine.</b> an nvidia h100 80gb hbm3 on pcie gen5 x16, with a xeon platinum 8468 host (8 cores) running cuda 13.0, rented by the hour. the host was a kvm virtual machine with the gpu passed through.</li>
+        <li>sweep: batch sizes 1, 8, 32, 128, 512 and 2048, with 1 to 20 million items per run (more for bigger batches, so every run lasted long enough to time). 5 runs of each mode at each batch size, 90 runs in total. i report the median and the spread.</li>
+        <li>timing: the clock starts at the first push and stops when the gpu has consumed the last item, not when the cpu finishes pushing. waiting for the first heartbeat keeps kernel start-up out of the timing.</li>
+        <li>validation: every run checked that no item arrived out of order, that every item was consumed, and that the gpu's checksum (a hash of every byte of every item) matched the cpu's. a watchdog failed the run if the gpu reported an error or made no progress for 2 seconds, so a bug couldn't leave a rented gpu hanging. all 90 runs passed.</li>
+        <li>machine: an nvidia h100 80gb hbm3 on pcie gen5 x16, with a xeon platinum 8468 host (8 cores) on cuda 13.0, rented by the hour. the host was a kvm virtual machine with the gpu passed through.</li>
       </ul>
 
       <h2>results on an h100</h2>
       <p>
-        across all batch sizes, the ring sustains a steady rate of approximately 9.4 million items/s. for batches of less
-        than around 128 items it is 5–50× faster than both baselines. however, for 2048-item batches it is 3–4× slower.
+        the ring holds about 9.4 million items/s at every batch size. at 1 item per batch that is 50× faster than copy +
+        launch, and it stays ahead up to roughly 128 items. at 2048 items per batch it is 3 to 4× slower.
       </p>
 
       <figure>
@@ -274,13 +272,13 @@
       </figure>
 
       <ul>
-        <li><b>why the ring is flat.</b> a warp consumes up to 32 items per loop, and each loop waits on pcie round trips: reading the tail, then reading the items from host memory. 9.4m items/s ÷ 32 is approximately 294,000 loops per second, or around 3.4 µs per loop, however the cpu batches its pushes. the ring is therefore limited by pcie latency, not bandwidth. it moves around 0.6 gb/s on a link that can carry roughly 64 gb/s.</li>
-        <li><b>why the baselines climb.</b> the cpu pays a fixed, if small, per-batch cost for the copy and launch calls, and bigger batches spread that cost over more items. further, the gpu's dma copy engines move large blocks at close to the link's full speed, reaching around 38–39m items/s (about 2.5 gb/s) at 2048 items.</li>
-        <li><b>the crossover</b> between the ring and the baselines sits around 100–128 items per batch. overall then, it is honest to conclude that a non-terminating kernel is the right tool for small, frequent batches but the wrong one for bulk transfers.</li>
-        <li><b>one peculiarity.</b> although cuda graphs beat copy + launch for 8-item batches, they lose to it for 32-item batches. they also show a larger spread (16%) for 128-item batches. part of this is explained by the profiling below.</li>
+        <li>the ring is flat because each loop of the warp takes up to 32 items and waits on pcie round trips: one to read the tail, then the item reads from host memory. 9.4m items/s ÷ 32 is about 294,000 loops a second, roughly 3.4 µs per loop, no matter how the cpu batches its pushes. so the ring is limited by pcie latency, not bandwidth. it moves about 0.6 gb/s over a link that can carry around 64 gb/s.</li>
+        <li>the baselines climb because the cpu pays a fixed cost per batch for the copy and launch calls, and bigger batches spread that cost over more items. the gpu's dma copy engines are also built for big blocks, and at 2048 items the baselines reach about 38 to 39m items/s (about 2.5 gb/s).</li>
+        <li>the crossover is around 100 to 128 items per batch. a kernel that never exits is the right tool for small, frequent batches and the wrong one for bulk transfers.</li>
+        <li>one thing i can't fully explain: cuda graphs beat copy + launch at 8 items per batch but lose to it at 32, and they have a bigger spread (16%) at 128. the profiling below explains part of it.</li>
       </ul>
-      <p>for the most part, the spreads across the 5 runs were within 5–8%, so the medians are robust.</p>
-      <p>below is the run output, directly from the h100's terminal. it includes the smoke tests, the results summary table and confirmation that every configuration passed validation.</p>
+      <p>most of the spreads across the 5 runs were within 5 to 8%, so the medians are solid.</p>
+      <p>this is the run output straight from the h100's terminal: the smoke tests, the results table, and every configuration passing validation.</p>
 
       <figure>
         <a href="img/terminal.png"><img loading="lazy" decoding="async" src="img/terminal.png" width="1262" height="772" alt="the benchmark output on the h100: smoke tests pass, the results table for all six batch sizes, and all runs pass"></a>
@@ -291,8 +289,9 @@
 
       <h2>where the time is spent</h2>
       <p>
-        nsight systems shows that for 8-item batches the gpu does approximately 3 µs of genuine work per batch, whereas each
-        baseline batch takes 4.6–5.5 µs. the rest is the gpu waiting for the cpu's next copy and launch.
+        nsight systems shows that at 8 items per batch, the baselines' gpu work (the copy and the verify kernel) is about
+        3 µs per batch, but each batch takes 4.6 to 5.5 µs end to end. for the rest of that time the gpu is waiting for the
+        cpu's next copy and launch.
       </p>
 
       <figure>
@@ -303,60 +302,60 @@
       </figure>
 
       <ul>
-        <li><b>the cpu pays per batch.</b> copy + launch spends approximately 5.4 µs in cuda calls per batch (around 2.0 for <code>cudaMemcpyAsync</code> and 3.4 for <code>cudaLaunchKernel</code>). one <code>cudaGraphLaunch</code> costs around 3.8 µs. crucially, the ring makes no cuda calls at all.</li>
-        <li><b>launch counts are telling.</b> during profiling, copy + launch made 28,125 kernel launches. by contrast, the ring made only 2 (the smoke test and the actual run).</li>
-        <li><b>graphs help, partly.</b> one graph launch replaces one copy call and one kernel launch, which matches graphs being approximately 20% faster than copy + launch for 8-item batches. however, the graph's kernel is approximately 0.2 µs slower, as it must first read its starting sequence number from a header in gpu memory before it can validate any item. this is also partly responsible for the batch-32 peculiarity.</li>
-        <li><b>profiling has a cost.</b> under the profiler, copy + launch throughput dropped from 1.45m to 0.93m items/s. the ring's throughput didn't change, as there was nothing to trace. profiling shows where the time goes; the plain benchmark shows how much.</li>
+        <li>copy + launch spends about 5.4 µs per batch inside cuda calls (around 2.0 for <code>cudaMemcpyAsync</code> and 3.4 for <code>cudaLaunchKernel</code>), and one <code>cudaGraphLaunch</code> costs about 3.8 µs. the ring makes no cuda calls at all.</li>
+        <li>during profiling, copy + launch made 28,125 kernel launches. the ring made 2: the smoke test and the real run.</li>
+        <li>graphs only partly help. one graph launch replaces a copy call and a kernel launch, which lines up with graphs being about 20% faster than copy + launch at 8 items per batch. but the graph's kernel is about 0.2 µs slower, because it has to read its starting sequence number from a header in gpu memory before it can check any item. that is also part of the batch-32 oddity.</li>
+        <li>the profiler itself has a cost. under it, copy + launch dropped from 1.45m to 0.93m items/s, and the ring didn't change because it had nothing to trace. so i used the profile to see where the time goes and the plain benchmark for the actual numbers.</li>
       </ul>
       <p>
-        unfortunately, i was unable to profile the non-terminating kernel with nsight compute. it holds a kernel launch until
-        the kernel completes, but this kernel only completes once the cpu has fed it and set shutdown, and the cpu is stuck in
-        the launch call. thus each would wait forever for the other.
+        i couldn't profile the persistent kernel with nsight compute. nsight compute holds the launch call until the kernel
+        finishes, but this kernel only finishes after the cpu has fed it and set shutdown, and the cpu is stuck inside the
+        launch call. each side ends up waiting on the other forever.
       </p>
 
       <h2>what i learnt</h2>
-      <p>the most valuable insights came from the surprising outcomes and from the places where the tools got in the way.</p>
+      <p>most of this came from the results i didn't expect and from the tools getting in the way.</p>
       <ul>
-        <li><b>a faster design is only faster somewhere.</b> whilst the ring is 50× faster at one end, it is 4× slower at the other. the crossover batch size is a more honest and more interesting finding than any single speedup.</li>
-        <li><b>latency and bandwidth are different limits.</b> although pcie gen5 x16 can in theory move up to 64 gb/s, a single warp reading across it is latency bound, not bandwidth bound. consequently, the ring only achieves around 0.6 gb/s.</li>
-        <li><b>read the compiler's output.</b> examining the ptx turned "i used the correct atomics" into evidence. further, the loop rotation showed that compiled code does not always mirror the source.</li>
-        <li><b>profilers have assumptions.</b> nsight compute can't profile a kernel that waits for the cpu: it blocks the launch until the kernel completes, and this kernel won't complete until the cpu has fed it. fortunately nsight systems, which doesn't block, worked.</li>
-        <li><b>measuring changes the measurement.</b> as mentioned, profiling dropped copy + launch throughput from 1.45m to 0.93m items/s, while the ring was unaffected because it makes no api calls to trace.</li>
-        <li><b>every run should prove itself.</b> checksums, a watchdog and smoke tests meant i could trust the results when they came back, and a bug on a rented gpu would have failed in seconds rather than hanging.</li>
-        <li><b>fair baselines take effort.</b> pinned memory, overlapping staging slots and a cuda graph version made the comparison something i can defend.</li>
+        <li>the ring is 50× faster at one end and 4× slower at the other. i think the crossover batch size is a more useful result than either speedup on its own.</li>
+        <li>latency and bandwidth are separate limits. pcie gen5 x16 can move up to 64 gb/s on paper, but one warp reading across it is limited by latency, so the ring only gets about 0.6 gb/s.</li>
+        <li>reading the ptx turned "i think i used the right atomics" into something i could actually check, and the loop rotation showed me that compiled code doesn't always look like the source.</li>
+        <li>profilers make assumptions. nsight compute can't handle a kernel that waits on the cpu, since it blocks the launch until the kernel finishes. nsight systems doesn't block, so that one worked.</li>
+        <li>profiling changed what it was measuring: copy + launch went from 1.45m to 0.93m items/s under the profiler, while the ring stayed the same because it makes no api calls to trace.</li>
+        <li>checksums, a watchdog and smoke tests meant i could trust the numbers when they came back, and a bug on the rented gpu would fail within seconds instead of hanging.</li>
+        <li>fair baselines take work. pinned memory, overlapping staging slots and a cuda graph version are what make the comparison hold up.</li>
       </ul>
 
       <h2>limitations and future work</h2>
-      <p>this work evaluates one design point carefully. the limitations are part of the result, and each one is an area for further investigation.</p>
+      <p>this tests one design point. here's what it doesn't cover yet, and what i'd try next.</p>
       <h3>limitations</h3>
       <ul>
-        <li>the single warp and single ring cap throughput at around 9.4m items/s.</li>
-        <li>only 64-byte items were evaluated.</li>
-        <li>throughput only: per-item latency (p50/p99) needs a gpu-to-cpu return path.</li>
-        <li>as a virtual machine, the host may add latency to pcie round trips compared with bare metal.</li>
-        <li>currently, the work is nvidia only.</li>
+        <li>one warp and one ring cap throughput at about 9.4m items/s.</li>
+        <li>i only tested 64-byte items.</li>
+        <li>i only measured throughput. per-item latency (p50/p99) needs a return path from the gpu to the cpu.</li>
+        <li>the host was a virtual machine, which may add latency to pcie round trips compared with bare metal.</li>
+        <li>it only runs on nvidia gpus for now.</li>
         <li>part of the cuda graph slowdown at batch 32 is still unexplained.</li>
       </ul>
       <h3>future work</h3>
       <ul>
-        <li><b>a hip port for amd gpus.</b> as amd's data centre gpus run 64-lane wavefronts, the ballot masks and batch logic change, and amd exposes coherent and non-coherent host memory as separate options. same benchmarks, h100 against mi300x.</li>
-        <li><b>multiple warps.</b> running several warps in parallel should raise the throughput ceiling and push the crossover to larger batches.</li>
-        <li><b>a return ring and latency.</b> the same queue in reverse (gpu as producer, cpu as consumer) would allow round trip p50 and p99 latencies to be measured, where a non-terminating kernel should look its best.</li>
-        <li><b>item sizes and sass.</b> measure bandwidth for item sizes from 16 bytes to 4 kb, and analyse the real machine code (<code>cuobjdump -sass</code>) behind the <code>.sys</code> instructions.</li>
+        <li>a hip port for amd gpus. amd's data centre gpus run 64-lane wavefronts, so the ballot masks and batch logic change, and amd exposes coherent and non-coherent host memory as separate options. same benchmarks, h100 against mi300x.</li>
+        <li>more warps. running several in parallel should raise the throughput ceiling and push the crossover to bigger batches.</li>
+        <li>a return ring for latency. the same queue in reverse (gpu producing, cpu consuming) would let me measure round-trip p50 and p99 latency, which is where a persistent kernel should look its best.</li>
+        <li>item sizes and sass. measure bandwidth for items from 16 bytes to 4 kb, and look at the real machine code (<code>cuobjdump -sass</code>) behind the <code>.sys</code> instructions.</li>
       </ul>
 
       <h2>reproducing the work</h2>
       <p>
-        everything runs from one script, on any nvidia gpu that supports mapped host memory. cuda 12.4+, cmake 3.20+ and a
-        c++20 compiler are also required.
+        everything runs from one script on any nvidia gpu that supports mapped host memory. you also need cuda 12.4+,
+        cmake 3.20+ and a c++20 compiler.
       </p>
 <pre><code>git clone https://github.com/McBoomer/cuda_h2d_ring
 cd cuda_h2d_ring
 ./scripts/run_h100.sh             # build and run all 90 configurations, results are saved to results/
 python3 scripts/plot_results.py   # generates the charts and the results table</code></pre>
       <p>
-        <code>./build/bench_ring &lt;max_items&gt; &lt;batch&gt; &lt;runs&gt;</code> runs a single batch size only, which is how
-        the nsight systems profile was taken.
+        <code>./build/bench_ring &lt;max_items&gt; &lt;batch&gt; &lt;runs&gt;</code> runs just one batch size. that's how i took the
+        nsight systems profile.
       </p>
 
       <h2>links</h2>
@@ -377,5 +376,6 @@ python3 scripts/plot_results.py   # generates the charts and the results table</
   <canvas class="sharks" aria-hidden="true" data-sharks="whale:1.15"></canvas>
   <script src="../../assets/js/main.js"></script>
   <script src="../../assets/js/sharks.js" defer></script>
+  <script src="../../assets/js/board.js" defer></script>
 </body>
 </html>

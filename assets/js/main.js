@@ -130,16 +130,60 @@
   const time = article.querySelector(".read-time");
   if (time) time.textContent = `${Math.max(1, Math.round(article.textContent.split(/\s+/).length / 230))} min read`;
   const list = article.querySelector(".toc ol");
-  if (!list) return;
-  for (const h of article.querySelectorAll("h2")) {
-    h.id ||= h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const slug = (h) => h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  if (list) for (const h of article.querySelectorAll("h2")) {
+    h.id ||= slug(h);
     const li = document.createElement("li");
     li.append(Object.assign(document.createElement("a"), { href: `#${h.id}`, textContent: h.textContent }));
     list.append(li);
   }
+
+  // Wide screens: a fixed contents rail on the right, numbered, with a progress bar and the current section lit.
+  const heads = [...article.querySelectorAll("h2, h3")];
+  const rail = document.createElement("nav");
+  rail.className = "rail";
+  rail.setAttribute("aria-label", "on this page");
+  const ol = document.createElement("ol");
+  let n2 = 0, n3 = 0;
+  const links = heads.map((h) => {
+    h.id ||= slug(h);
+    const sub = h.tagName === "H3";
+    sub ? n3++ : (n2++, (n3 = 0));
+    const a = Object.assign(document.createElement("a"), { href: `#${h.id}`, className: sub ? "sub" : "" });
+    a.append(Object.assign(document.createElement("i"), { textContent: sub ? `${n2}.${n3}` : n2 }), h.textContent);
+    const li = document.createElement("li");
+    li.append(a);
+    ol.append(li);
+    return a;
+  });
+  rail.innerHTML = `<div class="rail-head"><span>on this page</span><span>${n2} sections</span></div><div class="rail-bar"><b></b></div>`;
+  rail.append(ol);
+  document.body.append(rail);
+
+  const bar = rail.querySelector(".rail-bar b");
+  let on = null, queued = false;
+  const update = () => {
+    queued = false;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 1})`;
+    let i = -1;
+    while (i + 1 < heads.length && heads[i + 1].getBoundingClientRect().top < 140) i++;
+    const a = links[i] || null;
+    if (a === on) return;
+    on?.classList.remove("on");
+    on = a;
+    if (!a) return;
+    a.classList.add("on");
+    // keep the lit entry visible when the list is taller than the screen
+    if (a.offsetTop < ol.scrollTop || a.offsetTop > ol.scrollTop + ol.clientHeight - 24) ol.scrollTop = a.offsetTop - ol.clientHeight / 2;
+  };
+  const queue = () => queued || ((queued = true), requestAnimationFrame(update));
+  addEventListener("scroll", queue, { passive: true });
+  addEventListener("resize", queue);
+  update();
 })();
 
-// Views via a free shared counter. Nothing is stored in the browser.
+// Views via a free shared counter. The only thing stored in a browser is the "me" flag on the owner's own devices.
 (() => {
   const API = "https://abacus.jasoncameron.dev";
   const NS = "muadhkhan-dev";
@@ -150,21 +194,42 @@
       .catch(() => null);
   const fmt = (n) => (n == null ? "–" : n.toLocaleString("en-US"));
 
+  // Owner's devices: open any page once with ?me to flag that browser (?notme undoes it). Flagged browsers
+  // still count toward the public numbers; every other browser also bumps an "ext-" counter, shown only to flagged ones.
+  let me = false;
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.has("me")) localStorage.setItem("me", "1");
+    if (q.has("notme")) localStorage.removeItem("me");
+    me = localStorage.getItem("me") === "1";
+  } catch (e) {}
+  const hit = (key) => {
+    if (!me) count("hit", `ext-${key}`);
+    return count("hit", key);
+  };
+  const notMe = (key) => (me ? count("get", `ext-${key}`) : Promise.resolve(null));
+
   // On a post: count the view once per page load.
   const post = location.pathname.match(/\/writing\/([\w-]+)\/?$/);
-  if (post) addEventListener("load", () => count("hit", `views-${post[1]}`), { once: true });
+  if (post) addEventListener("load", () => hit(`views-${post[1]}`), { once: true });
 
   // Home footer: total visitors. 5361 is what the old third-party tracker counted before this one.
   const visitors = document.getElementById("visitors");
-  if (visitors) count("hit", "visits-home").then((n) => n != null && (visitors.textContent = fmt(5361 + n)));
+  if (visitors) {
+    hit("visits-home").then((n) => n != null && (visitors.textContent = fmt(5361 + n)));
+    notMe("visits-home").then((n) => n != null && visitors.after(` (${fmt(n)} not you)`));
+  }
 
   // On the writing list: views per post. The offsets carry over counts from before this counter.
-  const OFFSET = { "spsc-fifo": 4540, "rbc-fraud-training": 2921 };
+  const OFFSET = { "cuda-h2d-ring": 3871, "spsc-fifo": 4540, "rbc-fraud-training": 2921 };
   document.querySelectorAll("[data-slug]").forEach((a) => {
     const slug = a.dataset.slug;
     const views = Object.assign(document.createElement("span"), { className: "meta", textContent: "– views" });
     a.closest(".line").append(views);
-    count("get", `views-${slug}`).then((n) => (views.textContent = `${fmt(n == null ? n : n + (OFFSET[slug] || 0))} views`));
+    Promise.all([count("get", `views-${slug}`), notMe(`views-${slug}`)]).then(([n, ext]) => {
+      views.textContent = `${fmt(n == null ? n : n + (OFFSET[slug] || 0))} views`;
+      if (ext != null) views.textContent += ` · ${fmt(ext)} not you`;
+    });
   });
 })();
 

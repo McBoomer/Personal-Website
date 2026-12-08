@@ -1059,8 +1059,108 @@ section h2 {
   margin-top: 28px;
 }
 
-article h2 {
+article h2,
+article h3 {
   scroll-margin-top: 24px;
+}
+
+/* contents rail beside articles, only where there is room for it; the dropdown covers smaller screens */
+.rail {
+  display: none;
+}
+
+@media (min-width: 1240px) {
+  .rail {
+    display: block;
+    position: fixed;
+    top: 120px;
+    left: calc(50% + 364px);
+    width: 220px;
+    font-size: 12.5px;
+    z-index: 5;
+  }
+  article .fold.toc {
+    display: none;
+  }
+}
+
+.rail-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.rail-bar {
+  height: 2px;
+  margin: 8px 0 14px;
+  background: var(--rule);
+}
+
+.rail-bar b {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.rail ol {
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 12px;
+  border-left: 1px solid var(--rule);
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.rail ol::-webkit-scrollbar {
+  display: none;
+}
+
+.rail a {
+  position: relative;
+  display: block;
+  padding: 4px 0;
+  line-height: 1.4;
+  color: var(--fg);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.rail a.sub {
+  padding-left: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.rail a i {
+  margin-right: 6px;
+  font-style: normal;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.rail a:hover,
+.rail a.on,
+.rail a.on i {
+  color: var(--accent);
+}
+
+.rail a.on::before {
+  content: "";
+  position: absolute;
+  left: -13px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--accent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1137,4 +1237,17 @@ article h2 {
   font-size: 13px;
   color: var(--accent);
   white-space: nowrap;
+}
+
+/* 3d board at the top of the cuda article (drawn by board.js) */
+.board-hero {
+  margin: 22px 0 14px;
+}
+
+.board-hero canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  color: var(--fg);
+  touch-action: pan-y;
 }

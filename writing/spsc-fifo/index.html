@@ -100,50 +100,52 @@
       </figure>
 
       <p>
-        a single-producer, single-consumer c++20 lock-free queue. it is bound to two cores on windows and
-        has a throughput of 103 million items/s for single items and 3.39 billion for 256-item groups (1 batch needs only 1 signal).
-        i claim it's lock free which is decernable through the increase in throughput, but what about wait free?
-        lock-free algorithms guarantee that at least one thread makes progress at any time, while wait-free algorithms guarantee
-        that every thread finishes its operation in a bounded number of steps.
-      <p>
-        i made it lock-free and wait-free by giving the producer and consumer one cursor each that only they write, so no mutex
-        or compare-and-swap is needed and every push or pop finishes in a fixed number of steps. release/acquire ordering keeps
-        it correct, and cached cursors, 128-byte padding and power-of-two masking make it fast.
+        it's a single-producer, single-consumer lock-free queue in c++20. pinned to two cores on windows it moves 103
+        million items/s one at a time and 3.39 billion/s in groups of 256, since a whole group needs only one signal. having
+        no locks is a big part of why it's fast, but is it also wait free? lock-free means at least one thread is always
+        making progress. wait-free is stricter: every thread finishes its operation in a bounded number of steps.
       </p>
       <p>
-        one cursor per side: only the producer writes the push cursor and only the consumer writes the pop cursor, so nothing is shared for writing and no lock or compare-and-swap is needed.
-        wait-free: there are no retry loops, so every push or pop either succeeds or returns "full" or "empty" in a fixed number of steps.
-        release/acquire: the writer publishes its cursor with a release store and the reader picks it up with an acquire load, so the item written before the cursor is always visible after it.
+        it's both, because the producer and the consumer each get one cursor that only they write. nothing is shared for
+        writing, so there's no mutex and no compare-and-swap, and there are no retry loops either: every push or pop either
+        succeeds or returns "full" or "empty" in a fixed number of steps.
       </p>
       <p>
-        cached cursors: each side keeps a private copy of the other side's cursor and only rereads the real one when the ring looks full or empty, which avoids most cross-core traffic.
-        128-byte padding: the two cursors sit on separate cache lines, so the two cores don't keep stealing the same line from each other.
-        power-of-two masking: the capacity is a power of two, so the slot is found with a one-cycle index & mask instead of a slow divide.
+        release/acquire ordering keeps it correct. the writer publishes its cursor with a release store and the reader picks
+        it up with an acquire load, so the item written before the cursor is always visible after it.
       </p>
       <p>
-        the base code was developed from charles frasch's 2023 cppcon presentation, <em>spsc lock-free, wait-free fifo from the ground up</em>
-        (<a href="https://github.com/CharlesFrasch/cppcon2023" target="_blank" rel="noopener">code</a>). improvements were made on top of his final version (fifo5):
+        the speed comes from a few things. each side keeps a private copy of the other side's cursor and only rereads the
+        real one when the ring looks full or empty, which avoids most cross-core traffic. the two cursors are padded to 128
+        bytes so they sit on separate cache lines and the cores don't keep stealing the same line from each other. and the
+        capacity is a power of two, so finding the slot is a one-cycle <code>index &amp; mask</code> instead of a slow divide.
+      </p>
+
+      <p>
+        the starting point was charles frasch's cppcon 2023 talk, <em>spsc lock-free, wait-free fifo from the ground up</em>
+        (<a href="https://github.com/CharlesFrasch/cppcon2023" target="_blank" rel="noopener">code</a>). on top of his final
+        version (fifo5) i added:
       </p>
       <ul>
-        <li>power-of-two size, and a bitwise AND in place of <code>%</code>.</li>
-        <li>128-byte padding for all hot variables, the fifo class and the ring, to ensure threads do not access the same cache line.</li>
-        <li>grouped (bulk) <code>try_push_n</code> and <code>try_pop_n</code>. one notification is sent per group of items, rather than per item.</li>
-        <li><code>try_emplace</code> constructs items in situ. strong exception safety is provided and <code>[[nodiscard]]</code> ensures the return value of key functions is not ignored.</li>
-        <li>a benchmarking tool comprising bound threads, a spin-wait hint, 3 modes, a csv file of system information, and a python graph.</li>
+        <li>a power-of-two size, with a bitwise <code>&amp;</code> in place of <code>%</code>.</li>
+        <li>128-byte padding on every hot variable, the fifo class and the ring, so the two threads never touch the same cache line.</li>
+        <li>bulk <code>try_push_n</code> and <code>try_pop_n</code>, which send one notification per group of items instead of one per item.</li>
+        <li><code>try_emplace</code>, which builds items in place with strong exception safety, and <code>[[nodiscard]]</code> on the functions whose return value you shouldn't ignore.</li>
+        <li>a benchmark with pinned threads, a spin-wait hint, 3 modes, a csv with the system info, and a python graph.</li>
       </ul>
       <p>
-        threads in a pipeline can pass work to each other using an spsc queue. for example, one thread could receive
-        network packets and another process them. this is intended to form the central part of a lock-free market data pipeline.
+        an spsc queue is how threads in a pipeline hand work to each other, for example one thread reading network packets
+        and another processing them. i'm planning to use this one as the core of a lock-free market data pipeline.
       </p>
       <p>
-        code files include: <code>spsc.cpp</code> (queue, self test and benchmarking); <code>plot_results.py</code> (graph);
-        <code>results_*.csv</code> (benchmarking); <code>throughput.png</code> (graph output).
+        the files are <code>spsc.cpp</code> (the queue, self test and benchmark), <code>plot_results.py</code> (the graph),
+        <code>results_*.csv</code> (benchmark output) and <code>throughput.png</code> (the graph it draws).
       </p>
 
       <h2>results</h2>
       <p>
-        grouping items significantly improves throughput. as 1 notification is sent per group of 256 items, bulk mode has
-        a throughput around 33x higher than single mode.
+        batching makes the biggest difference. bulk mode sends one notification per 256 items, so it runs about 33x faster
+        than single mode.
       </p>
       <div class="table-wrap">
         <table>
@@ -159,11 +161,11 @@
       </div>
       <p>
         system: amd ryzen 7 4700u (8 cores), windows 11, g++ 15.2.0 (msys2 ucrt64), <code>-std=c++20 -O3 -march=native -DNDEBUG</code>. consumer thread on
-        cpu 0, producer on cpu 2. the fifo has 131,072 <code>int64_t</code> slots. 100 million items are processed per
-        benchmark run. 10 runs per mode.
+        cpu 0, producer on cpu 2. the fifo has 131,072 <code>int64_t</code> slots. each run pushes 100 million items, and
+        each mode gets 10 runs.
       </p>
 
-      <p>here are the same three launches as a graph, drawn by <code>plot_results.py</code>:</p>
+      <p>here are three separate launches as a graph, drawn by <code>plot_results.py</code>:</p>
 
       <figure>
         <a href="img/throughput.png"><img loading="lazy" decoding="async" src="img/throughput.png" width="1200" height="675" alt="grouped bar chart of median throughput for single, proxy and bulk modes across three launches, on a log scale"></a>
@@ -184,44 +186,44 @@
         </figcaption>
       </figure>
       <ul>
-        <li>bulk throughput of 3.39 billion items/s represents around 27 gb/s of data transfer between 2 cores. as the consumer thread sequentially verifies all items, the throughput is genuine and not "skipped".</li>
-        <li>single mode is not as good as in the presentation. fifo4a's masked version reached a median throughput of 691m items/s on an i7-9700. single mode is restricted by the rate at which a cache line can be transferred between the selected pair of cores. other core pairs could show greater throughput.</li>
-        <li>proxy is marginally slower than single mode here. the proxy adds a pointer and a per-item check, and the compiler does not optimise these away. however, proxy's real advantage, avoiding copies of large structures, is not tested here as only an 8-byte <code>int64_t</code> is used.</li>
+        <li>3.39 billion items/s in bulk works out to about 27 gb/s moving between 2 cores. the consumer checks every item in order, so none of that is skipped work.</li>
+        <li>single mode is slower than in the talk, where fifo4a's masked version hit a median of 691m items/s on an i7-9700. single mode is limited by how fast one cache line can move between the two cores i picked, and other core pairs might do better.</li>
+        <li>proxy is a little slower than single here. it adds a pointer and a per-item check that the compiler doesn't optimise away. proxy's real advantage, not copying large structs, doesn't show up in this test because each item is just an 8-byte <code>int64_t</code>.</li>
       </ul>
       <p>
-        the cpu model is now recorded automatically in the header of every benchmarking csv file (<code># cpu:</code>).
+        every benchmark csv now records the cpu model in its header automatically (<code># cpu:</code>).
       </p>
 
       <h2>key principles</h2>
-      <p>correctness is assured by:</p>
+      <p>four things keep it correct:</p>
       <ul>
-        <li>increasing counters;</li>
-        <li>using atomics for counters;</li>
-        <li>employing release and acquire to control ordering of slot data;</li>
-        <li>and adding padding so that no 2 threads access the same cache line.</li>
+        <li>counters that only ever go up;</li>
+        <li>atomics for those counters;</li>
+        <li>release and acquire to order the slot data;</li>
+        <li>and padding so no 2 threads touch the same cache line.</li>
       </ul>
 
       <h3>spsc, lock-free and wait-free</h3>
       <ul>
-        <li>spsc: one producer and one consumer thread.</li>
-        <li>lock-free: no mutex. at all times, at least one thread is making progress, so a thread can never block another.</li>
-        <li>wait-free: even more so. all function calls complete in a known maximum number of steps. on a full fifo, <code>try_push</code> immediately returns false, rather than waiting.</li>
+        <li>spsc: one producer thread and one consumer thread.</li>
+        <li>lock-free: no mutex. at any moment at least one thread is making progress, so one thread can never block the other.</li>
+        <li>wait-free: stronger again. every call finishes within a known maximum number of steps. on a full fifo, <code>try_push</code> returns false straight away instead of waiting.</li>
       </ul>
 
       <h3>ring and cursors</h3>
       <ul>
-        <li>the ring is a circular array of slots. following the last slot, indexing continues from slot 0.</li>
-        <li><code>pushCursor_</code> and <code>popCursor_</code> respectively count total items pushed and popped. neither is ever reset.</li>
-        <li>a cursor identifies a slot: <code>cursor &amp; mask_</code>. with 16 slots, cursor number 35 refers to slot 3 on lap 2.</li>
-        <li>items in the queue are given by <code>push - pop</code>. a value of zero indicates an empty queue. capacity represents a full queue. furthermore, the producer is never more than 1 lap ahead of the consumer, since attempts to push to a full queue fail.</li>
-        <li>indefinite counting is key to distinguishing between empty and full queues. if both cursors are on the same slot, the difference is either zero or 16.</li>
+        <li>the ring is a circular array of slots. after the last slot, indexing wraps back to slot 0.</li>
+        <li><code>pushCursor_</code> and <code>popCursor_</code> count the total items pushed and popped. neither is ever reset.</li>
+        <li>a cursor maps to a slot with <code>cursor &amp; mask_</code>. with 16 slots, cursor 35 is slot 3 on lap 2.</li>
+        <li><code>push - pop</code> is the number of items in the queue. zero means empty and capacity means full. the producer can never get more than one lap ahead of the consumer, because pushing to a full queue fails.</li>
+        <li>letting the counters run forever is what tells empty apart from full. when both cursors point at the same slot, the difference is either zero (empty) or 16 (full).</li>
       </ul>
 
       <h3>data races</h3>
       <p>
-        two threads simultaneously accessing the same plain memory, with at least one thread writing to it, and no ordering
-        of these accesses. such behaviour is undefined. the presentation's fifo1 ran fine in a debug build, but crashed at
-        <code>-O2</code> with "invalid value". fifo1 suffered 4 data races:
+        a data race is two threads touching the same plain memory at the same time, at least one of them writing, with
+        nothing ordering the accesses. that's undefined behaviour. the talk's fifo1 ran fine in a debug build but crashed
+        at <code>-O2</code> with "invalid value". fifo1 had 4 data races:
       </p>
       <ol>
         <li><code>pushCursor_</code>: producer writes, consumer reads.</li>
@@ -229,34 +231,34 @@
         <li>slot: producer writes, consumer reads.</li>
         <li>slot one lap later: producer rewrites and the consumer may still be reading.</li>
       </ol>
-      <p>making cursors atomic resolves data races 1 and 2. ordering is required to resolve 3 and 4.</p>
+      <p>atomic cursors fix races 1 and 2. races 3 and 4 need ordering.</p>
 
       <h3>atomics</h3>
       <p>
-        an atomic operation is indivisible. threads either observe it as not having begun or as having completed; they will
-        not witness it mid-operation. again, this is not confined to one thread. it is precisely how threads safely share data.
+        an atomic operation is indivisible: other threads see it either not started or finished, never halfway. that's how
+        threads share data safely.
       </p>
       <ul>
-        <li>whilst a thread is executing an atomic operation, no other thread can access the relevant data. for example, <code>x.fetch_add(1)</code> or <code>++x</code> is a read-modify-write operation. on x86 this translates into a locked instruction (such as <code>LOCK XADD</code>). no other core can therefore access <code>x</code>.</li>
-        <li>however, a sequence of atomic operations is not indivisible. between <code>x.store(1)</code> and <code>x.store(2)</code>, another thread may both read and write its own value.</li>
-        <li>contention remains costly. many threads contending for one atomic cause its cache line to migrate between cores.</li>
+        <li>while one thread runs an atomic operation on some data, no other thread can get at that data. <code>x.fetch_add(1)</code> or <code>++x</code> is a read-modify-write, which on x86 becomes a locked instruction like <code>LOCK XADD</code>, so no other core can touch <code>x</code> in the middle of it.</li>
+        <li>a sequence of atomic operations isn't indivisible, though. between <code>x.store(1)</code> and <code>x.store(2)</code>, another thread can read <code>x</code> and write its own value.</li>
+        <li>contention is still expensive. lots of threads hitting one atomic makes its cache line bounce between cores.</li>
       </ul>
       <p>
-        as each cursor is written by only one thread, this queue does not require read-modify-write operations. plain atomic
-        load and store functions suffice.
+        each cursor here has only one writer, so the queue never needs a read-modify-write. plain atomic loads and stores
+        are enough.
       </p>
 
       <h3>mutex</h3>
       <p>
-        a mutex is used to protect a section of code (critical section). a thread calls <code>lock()</code>, executes the code
-        and then calls <code>unlock()</code>. should another thread call <code>lock()</code> whilst this is occurring, it will wait.
-        only threads accessing the same mutex are affected. modern c++ employs either <code>std::lock_guard</code> or
-        <code>std::scoped_lock</code> to ensure that <code>unlock()</code> is not omitted.
+        a mutex protects a section of code (a critical section). a thread calls <code>lock()</code>, runs the code, then
+        calls <code>unlock()</code>, and any other thread that calls <code>lock()</code> in the meantime waits. only threads
+        using the same mutex are affected. modern c++ uses <code>std::lock_guard</code> or <code>std::scoped_lock</code> so
+        you can't forget the <code>unlock()</code>.
       </p>
       <p>
-        mutexes are avoided in lock-free code. should a thread holding a mutex be put to sleep by the os, all waiting threads
-        become blocked. moreover, threads can deadlock if they lock mutexes in reverse order. within the presentation, a
-        mutex-based queue achieved a median throughput of 5.8m operations per second.
+        lock-free code avoids mutexes. if the os puts a thread to sleep while it holds a mutex, every thread waiting on it
+        is stuck, and threads that lock two mutexes in opposite orders can deadlock. in the talk, a mutex-based queue
+        managed a median of 5.8m operations per second.
       </p>
 
       <h3>memory ordering</h3>
@@ -274,8 +276,8 @@
         </table>
       </div>
       <p>
-        where an acquire load reads the value of a release store, the 2 threads synchronise: all actions carried out by the
-        releasing thread prior to storing are visible to the acquiring thread from the point of loading.
+        when an acquire load reads the value written by a release store, the two threads synchronise: everything the
+        releasing thread did before the store is visible to the acquiring thread after the load.
       </p>
       <ul>
         <li>race 3: write slot → <code>pushCursor_.store(release)</code> ⇒ <code>pushCursor_.load(acquire)</code> → read slot.</li>
@@ -284,24 +286,23 @@
 
       <h3>false sharing and alignment</h3>
       <ul>
-        <li>cache lines: cores cache memory in blocks (lines). on x86 these are 64 bytes in size. if any byte within a line is written to by a core, all other cores invalidate their copy of that line.</li>
-        <li>false sharing: different threads write to separate variables, but these fall within the same line. consequently, each thread's write causes the other core to invalidate its copy of the line. even though threads never access the same variable, the line continues to shuttle back and forth between cores.</li>
-        <li>correcting false sharing does not involve runtime re-alignment. instead, <code>alignas</code> ensures a variable begins at an address which is a multiple of n, and padding bytes are added before it by the compiler. different threads can then never write to the same line, and this stays fixed for the whole run.</li>
-        <li>why 128 bytes? intel's l2 prefetcher retrieves lines in 128-byte pairs, and on apple's m-series, lines are 128 bytes. by contrast, on x86, <code>std::hardware_destructive_interference_size</code> evaluates to 64 bytes using gcc.</li>
+        <li>cache lines: cores cache memory in blocks called lines, 64 bytes on x86. when a core writes any byte in a line, every other core's copy of that line is invalidated.</li>
+        <li>false sharing: two threads write separate variables that happen to sit in the same line. each write invalidates the other core's copy, so the line keeps bouncing between cores even though the threads never touch the same variable.</li>
+        <li>the fix happens at compile time, not at runtime. <code>alignas</code> makes a variable start at an address that's a multiple of n, and the compiler adds padding bytes before it. the two threads can then never write the same line, and that layout stays fixed for the whole run.</li>
+        <li>why 128 bytes? intel's l2 prefetcher pulls lines in 128-byte pairs, and apple's m-series uses 128-byte lines. on x86 with gcc, <code>std::hardware_destructive_interference_size</code> is 64.</li>
       </ul>
 
       <h3>static_assert and lock-freedom</h3>
       <p>
-        the c++ standard permits <code>std::atomic</code> to internally employ a lock where the cpu does not natively support
-        the operation. <code>static_assert(std::atomic&lt;std::size_t&gt;::is_always_lock_free)</code> confirms at compile time
-        that the cursors are genuinely cpu atomics. if not, compilation fails. there is no runtime overhead. by contrast,
-        sanitizers are runtime tools which detect data races.
+        the c++ standard lets <code>std::atomic</code> use a lock internally when the cpu can't do the operation natively.
+        <code>static_assert(std::atomic&lt;std::size_t&gt;::is_always_lock_free)</code> checks at compile time that the cursors
+        are real cpu atomics, and the build fails if they aren't. it costs nothing at runtime. sanitizers are different:
+        they're runtime tools that catch data races.
       </p>
 
       <h2>development</h2>
       <p>
-        improvements within the presentation each enhanced throughput. commencing from fifo4a, the fastest version, this
-        project incorporates further enhancements.
+        each version in the talk was faster than the one before. this project starts from fifo4a, the fastest, and builds on it.
       </p>
 
       <figure>
@@ -357,18 +358,19 @@
       </figure>
 
       <ol>
-        <li>fifo1: basic ring with <code>%</code> indexing. had 4 data races. ran fine in a debug build but produced an "invalid value" error at <code>-O2</code>.</li>
-        <li>fifo2: atomic cursors with default <code>seq_cst</code> ordering. correct, but <code>++cursor</code> involved a fenced read-modify-write. also, both cursors were on the same cache line.</li>
-        <li>fifo3: release stores, and acquire loads for reading another thread's cursor. relaxed loads are used for reading one's own cursor. false sharing is addressed using <code>alignas</code> padding. throughput was around 3.3x that of fifo2.</li>
-        <li>fifo4: cached copies of another thread's cursor. these are only updated when the queue appears to be full or empty, so, predominantly, the other core's cache line is never accessed.</li>
-        <li>fifo4a: power-of-two sized fifo. <code>cursor &amp; mask_</code> supersedes <code>cursor % capacity</code>. this replaces a slow division operation with a 1-cycle and.</li>
-        <li>fifo5: pusher and popper read and write slots in place. halving the number of memcpys is achieved in a read-socket, write-socket pipeline. fifo5 matches fifo4's throughput for an 8-byte <code>int64_t</code>.</li>
-        <li>this project: combines fifo4a's mask and fifo5's handles. 128-byte padding is used. the ring is also aligned. <code>try_emplace</code> and bulk push/pop are included.</li>
+        <li>fifo1: a basic ring with <code>%</code> indexing. it had 4 data races, and it ran fine in a debug build but gave an "invalid value" error at <code>-O2</code>.</li>
+        <li>fifo2: atomic cursors with the default <code>seq_cst</code> ordering. correct, but <code>++cursor</code> was a fenced read-modify-write, and both cursors shared a cache line.</li>
+        <li>fifo3: release stores, acquire loads for the other thread's cursor, and relaxed loads for a thread's own cursor. <code>alignas</code> padding fixes the false sharing. about 3.3x the throughput of fifo2.</li>
+        <li>fifo4: each thread caches the other thread's cursor and only refreshes it when the queue looks full or empty, so most of the time it never touches the other core's cache line.</li>
+        <li>fifo4a: a power-of-two size, so <code>cursor &amp; mask_</code> replaces <code>cursor % capacity</code> and a slow divide becomes a 1-cycle and.</li>
+        <li>fifo5: the pusher and popper read and write slots in place, which halves the number of memcpys in a read-socket, write-socket pipeline. for an 8-byte <code>int64_t</code> it matches fifo4's throughput.</li>
+        <li>this project: fifo4a's mask plus fifo5's handles, with 128-byte padding, an aligned ring, <code>try_emplace</code>, and bulk push/pop.</li>
       </ol>
 
       <h2>design and code</h2>
       <p>
-        throughout, each thread only writes to its own memory. of all data, just the 2 cursors, each on its own cache line, cross cores.
+        each thread only ever writes its own memory. in the fifo object itself, only the 2 cursors are read across cores, and each
+        one has its own cache line.
       </p>
 
       <figure>
@@ -428,28 +430,27 @@
 
       <h3>kCacheLine and alignment</h3>
       <p>
-        <code>kCacheLine</code> is 128 bytes and is the <code>alignas</code> interval. being a compile-time constant, it does not
-        execute. applying <code>alignas(kCacheLine)</code> to cursors ensures they begin on the next 128-byte boundary. padding
-        bytes are inserted before them by the compiler. consequently, the blocks cannot share a line. similarly,
-        <code>alignas(kCacheLine)</code> on the class ensures it too begins on a boundary. its size is then rounded up to
-        640 bytes, so neighbouring stack or heap data cannot share lines with it either. this supersedes the presentation's
+        <code>kCacheLine</code> is 128 bytes and is what everything gets aligned to. it's a compile-time constant, so it
+        never runs. putting <code>alignas(kCacheLine)</code> on the cursors makes each one start on the next 128-byte
+        boundary, with the compiler inserting padding before it, so the blocks can't share a line. the same
+        <code>alignas(kCacheLine)</code> on the class makes the object itself start on a boundary and rounds its size up to
+        640 bytes, so nearby stack or heap data can't share a line with it either. this replaces the talk's
         <code>padding_</code> member.
       </p>
 
       <h3>ZeroCopyable</h3>
       <p>
-        a c++20 concept which is true only if <code>T</code> is trivially copyable, trivially default-constructible and
-        trivially destructible. <code>push()</code> and <code>pop()</code> depend on this. a pusher provides a pointer to a
-        slot where no constructor was executed, and a popper frees a slot without executing a destructor. this is fine for
-        <code>int</code> or a plain struct. yet for <code>std::string</code>, a garbage heap pointer would be read, so the
-        compiler disallows it. nevertheless, <code>try_push</code> and <code>try_pop</code> continue to function for all
-        <code>T</code>.
+        a c++20 concept that's true only when <code>T</code> is trivially copyable, trivially default-constructible and
+        trivially destructible. <code>push()</code> and <code>pop()</code> require it, because a pusher hands out a pointer to
+        a slot where no constructor ran, and a popper frees a slot without running a destructor. that's fine for an
+        <code>int</code> or a plain struct, but with <code>std::string</code> you'd read a garbage heap pointer, so the compiler
+        rejects it. <code>try_push</code> and <code>try_pop</code> still work for any <code>T</code>.
       </p>
 
       <h3>static_assert(is_always_lock_free)</h3>
       <p>
-        should <code>std::atomic</code> internally use a lock (which would silently render the fifo non-lock-free),
-        compilation fails.
+        if <code>std::atomic</code> ever used a lock internally (which would silently make the fifo not lock-free), the
+        build fails.
       </p>
 
       <h3>slot() and mask</h3>
@@ -457,10 +458,10 @@
     return ring_ + (cursor &amp; mask_);
 }</code></pre>
       <ul>
-        <li><code>mask_</code> is equal to <code>capacity - 1</code>. as capacity is a power of 2, its binary representation is all 1s (for 16 slots, <code>0b1111</code>).</li>
-        <li><code>cursor &amp; mask_</code> retains the lower-order bits. this gives the same result as <code>cursor % capacity</code>, but without a division operation.</li>
-        <li><code>ring_ + index</code> is pointer arithmetic. it gives the address <code>index</code> slots from the start.</li>
-        <li><code>const</code>: the queue is not modified. <code>noexcept</code>: no exceptions can be thrown, therefore no exception-handling code is generated for calls.</li>
+        <li><code>mask_</code> is <code>capacity - 1</code>. capacity is a power of 2, so the mask is all 1s in binary (<code>0b1111</code> for 16 slots).</li>
+        <li><code>cursor &amp; mask_</code> keeps the low bits, which gives the same answer as <code>cursor % capacity</code> without a divide.</li>
+        <li><code>ring_ + index</code> is pointer arithmetic: the address <code>index</code> slots from the start.</li>
+        <li><code>const</code> means it doesn't modify the queue. <code>noexcept</code> means it can't throw, so callers don't need any exception-handling code.</li>
       </ul>
       <div class="table-wrap">
         <table>
@@ -479,70 +480,69 @@
       <h3>allocate()</h3>
 <pre><code>bytes = (capa * sizeof(T) + kCacheLine - 1) / kCacheLine * kCacheLine;</code></pre>
       <p>
-        rounding up the byte count to the nearest multiple of 128-byte blocks is achieved via this formula. rather than
-        dividing by kCacheLine squared, it divides then multiplies, and integer division discards the remainder. moreover,
-        adding 127 (rather than 128) preserves precise multiples (100 → 128; 128 → 128; 129 → 256 etc.).
-        <code>::operator new(bytes, std::align_val_t{kAlign})</code> allocates raw, 128-byte-aligned memory. no objects are
-        constructed. <code>static_cast&lt;T*&gt;</code> casts it. <code>allocate</code> is <code>static</code> so that it can
-        be executed in the initialiser list of the constructor, before the object's members even exist.
+        this rounds the byte count up to a multiple of 128. it divides and then multiplies by kCacheLine, and integer
+        division throws away the remainder. adding 127 instead of 128 leaves exact multiples where they are (100 → 128,
+        128 → 128, 129 → 256). <code>::operator new(bytes, std::align_val_t{kAlign})</code> allocates raw 128-byte-aligned
+        memory without constructing any objects, and <code>static_cast&lt;T*&gt;</code> turns it into a <code>T*</code>.
+        <code>allocate</code> is <code>static</code> so it can run in the constructor's initialiser list, before the object's
+        members exist.
       </p>
 
       <h3>free_slots() and ready_slots(): cached cursors</h3>
       <ul>
-        <li><code>free_slots()</code> (producer): how many slots can i write to? it calculates available space from <code>cachedPopCursor_</code>, which resides on the producer's own cache line. only if this suggests that there is insufficient space does it perform an acquire load of the actual <code>popCursor_</code> (on the consumer's cache line). the cache is then updated and recalculation occurs.</li>
-        <li><code>ready_slots()</code> (consumer): how many items can i read? identical, but using <code>cachedPushCursor_</code> and <code>pushCursor_</code>.</li>
-        <li>an out-of-date cache is always safe. as cursors are strictly increasing, an old value can never exceed the true value. thus, it can only underestimate, not overestimate, free or ready slots. consequently, the producer can never overwrite unread data.</li>
+        <li><code>free_slots()</code> (producer): how many slots can i write? it works out the space from <code>cachedPopCursor_</code>, which lives on the producer's own cache line. only if that says there isn't enough room does it do an acquire load of the real <code>popCursor_</code> (on the consumer's line), update the cache and recalculate.</li>
+        <li><code>ready_slots()</code> (consumer): how many items can i read? same idea, with <code>cachedPushCursor_</code> and <code>pushCursor_</code>.</li>
+        <li>a stale cache is always safe. the cursors only go up, so an old value is never bigger than the real one. that means it can only underestimate free or ready slots, never overestimate them, so the producer can't overwrite unread data.</li>
       </ul>
       <p>
-        note: this is distinct from the false sharing remedy. whereas padding separates unrelated variables, cached cursors
-        additionally prevent threads from reading each other's cache line for most operations.
+        this is separate from the false sharing fix. padding keeps unrelated variables apart, and cached cursors also stop
+        the threads from reading each other's cache line on most operations.
       </p>
 
       <h3>constructor, copy and destructor</h3>
       <ul>
-        <li><code>explicit Fifo(capa)</code> firstly rounds up capacity using <code>std::bit_ceil</code> (3 → 4, 1,000 → 1,024) and then allocates memory. the <code>explicit</code> keyword prevents implicit conversion such as <code>Fifo&lt;int&gt; q = 1024;</code>.</li>
-        <li><code>Fifo(Fifo const&amp;) = delete</code> prevents copying. were 2 objects to share one ring, this would lead to double deallocation.</li>
-        <li><code>~Fifo()</code> is executed following both threads joining. <code>if constexpr (!std::is_trivially_destructible_v&lt;T&gt;)</code> ensures that only non-trivially destructible types have their destructors invoked. from <code>popCursor_</code> to <code>pushCursor_</code>, items are destroyed (relaxed loads are sufficient after <code>join()</code>). finally, the ring is deallocated using the corresponding aligned <code>operator delete</code>.</li>
+        <li><code>explicit Fifo(capa)</code> rounds the capacity up with <code>std::bit_ceil</code> (3 → 4, 1,000 → 1,024) and then allocates. <code>explicit</code> stops implicit conversions like <code>Fifo&lt;int&gt; q = 1024;</code>.</li>
+        <li><code>Fifo(Fifo const&amp;) = delete</code> blocks copying, since 2 objects sharing one ring would free it twice.</li>
+        <li><code>~Fifo()</code> runs after both threads have joined. <code>if constexpr (!std::is_trivially_destructible_v&lt;T&gt;)</code> means destructors only get called for types that actually have one to run. it destroys the items from <code>popCursor_</code> up to <code>pushCursor_</code> (relaxed loads are fine after <code>join()</code>), then frees the ring with the matching aligned <code>operator delete</code>.</li>
       </ul>
 
       <h3>capa(), size(), empty(), full()</h3>
       <p>
-        background housekeeping rather than fast operations. as <code>size()</code> first reads <code>popCursor_</code>, then
-        <code>pushCursor_</code>, <code>push - pop</code> can never be negative, which would otherwise roll over to an extremely
-        high unsigned integer. it is clamped to <code>capa()</code>, as push may advance between these 2 reads. all 3 values
-        represent snapshots.
+        these are for housekeeping, not the fast path. <code>size()</code> reads <code>popCursor_</code> first and
+        <code>pushCursor_</code> second, so <code>push - pop</code> can't go negative (which would wrap round to a huge
+        unsigned number). it's clamped to <code>capa()</code> because push can move on between the two reads.
+        <code>size()</code>, <code>empty()</code> and <code>full()</code> are all snapshots.
       </p>
 
       <h3>producer: try_emplace, try_push</h3>
       <ol>
-        <li>relaxed load of the producer's <code>pushCursor_</code>.</li>
-        <li>if <code>free_slots(pushCursor, 1)</code> is 0, then return false (wait-free).</li>
-        <li><code>std::construct_at</code> creates the item in situ within the identified slot.</li>
-        <li><code>pushCursor_.store(pushCursor + 1, release)</code> publishes the cursor.</li>
+        <li>relaxed load of the producer's own <code>pushCursor_</code>.</li>
+        <li>if <code>free_slots(pushCursor, 1)</code> is 0, return false (this is the wait-free part).</li>
+        <li><code>std::construct_at</code> builds the item in place in that slot.</li>
+        <li><code>pushCursor_.store(pushCursor + 1, release)</code> publishes it.</li>
       </ol>
       <p>
-        should construction throw, the cursor has not advanced and so the queue remains unmodified. both
-        <code>try_push(const T&amp;)</code> (copies) and <code>try_push(T&amp;&amp;)</code> (moves) utilise <code>try_emplace</code>.
+        if construction throws, the cursor hasn't moved, so the queue is unchanged. <code>try_push(const T&amp;)</code>
+        (copy) and <code>try_push(T&amp;&amp;)</code> (move) both go through <code>try_emplace</code>.
       </p>
 
       <h3>consumer: try_pop</h3>
       <p>
-        relaxed load of the consumer's <code>popCursor_</code>. if <code>ready_slots</code> is 0 then return false. transfer the
-        item to <code>out</code>. <code>std::destroy_at</code> ends the item's lifetime (no action required for trivial types).
-        <code>popCursor_.store(popCursor + 1, release)</code> frees the slot.
+        relaxed load of the consumer's own <code>popCursor_</code>. if <code>ready_slots</code> is 0, return false. otherwise
+        move the item into <code>out</code>, end its lifetime with <code>std::destroy_at</code> (which does nothing for trivial
+        types), and free the slot with <code>popCursor_.store(popCursor + 1, release)</code>.
       </p>
 
       <h3>bulk: try_push_n, try_pop_n</h3>
       <p>
-        items are transferred in up to 2 linear sections. this is because the ring is stored in memory as a flat array. again,
-        a single release store is used to publish. continuing the earlier example of 16 slots and a push cursor located at
-        slot 13, to push 6 items:
+        the ring is a flat array in memory, so a bulk transfer happens in at most 2 straight runs, with a single release
+        store at the end. with 16 slots and the push cursor at slot 13, pushing 6 items looks like this:
       </p>
       <ul>
         <li><code>first = min(6, 16 - 13) = 3</code></li>
-        <li>part 1: items 0, 1 and 2 are placed in slots 13, 14 and 15.</li>
-        <li>part 2: items 3, 4 and 5 are stored in slots 0, 1 and 2.</li>
-        <li><code>pushCursor_</code> is incremented by 6 in one store operation.</li>
+        <li>part 1: items 0, 1 and 2 go into slots 13, 14 and 15.</li>
+        <li>part 2: items 3, 4 and 5 go into slots 0, 1 and 2.</li>
+        <li><code>pushCursor_</code> goes up by 6 in one store.</li>
       </ul>
       <div class="table-wrap">
         <table>
@@ -558,15 +558,14 @@
         </table>
       </div>
       <p>
-        both functions return the number of items successfully transferred (potentially fewer than requested).
-        <code>[[nodiscard]]</code> ensures that this value is not ignored. for <code>int64_t</code>, each section compiles down
-        to one <code>memmove</code>.
+        both return how many items actually moved, which can be fewer than you asked for, and <code>[[nodiscard]]</code>
+        makes sure you look at it. for <code>int64_t</code>, each run compiles down to one <code>memmove</code>.
       </p>
 
       <h3>handles: pusher and popper</h3>
       <p>
-        template class <code>Handle&lt;bool IsPush&gt;</code> is utilised in 2 ways. whether it is a pusher or popper is
-        determined at compile time:
+        <code>Handle&lt;bool IsPush&gt;</code> is one template used two ways, and whether it's a pusher or a popper is decided
+        at compile time:
       </p>
       <div class="table-wrap">
         <table>
@@ -580,13 +579,14 @@
         </table>
       </div>
       <ul>
-        <li>members: <code>Fifo* fifo_</code> (<code>nullptr</code> signifies no slot, as either the fifo was empty/full, <code>release()</code> was executed, or the handle was moved from), and <code>std::size_t cursor_</code> (identifying the slot).</li>
-        <li><code>~Handle()</code> finalises processing. if <code>fifo_</code> is non-null, <code>cursor_ + 1</code> is stored (with release) in the cursor chosen by <code>IsPush</code>.</li>
-        <li><code>explicit operator bool</code> enables <code>if (auto p = q.pop())</code>. the <code>explicit</code> keyword avoids situations such as <code>int x = p;</code>.</li>
-        <li><code>release()</code> aborts processing. for a pusher, the item is never published. for a popper, the item remains in the queue.</li>
-        <li><code>get()</code>, <code>*</code> and <code>-&gt;</code> provide in-situ access to a slot. for example: <code>::read(sock, p.get(), sizeof(T));</code> or <code>p-&gt;price = 100;</code>.</li>
-        <li>move only: the move constructor sets the source handle to null. this ensures that a slot is not finalised twice. declaring a move constructor also prohibits copying.</li>
+        <li>members: <code>Fifo* fifo_</code> and <code>std::size_t cursor_</code> (which slot). <code>fifo_</code> is <code>nullptr</code> when there's no slot: the fifo was empty or full, <code>release()</code> was called, or the handle was moved from.</li>
+        <li><code>~Handle()</code> commits. if <code>fifo_</code> isn't null, it release-stores <code>cursor_ + 1</code> into whichever cursor <code>IsPush</code> picks.</li>
+        <li><code>explicit operator bool</code> is what makes <code>if (auto p = q.pop())</code> work, and <code>explicit</code> stops things like <code>int x = p;</code>.</li>
+        <li><code>release()</code> cancels. a pusher's item is never published, and a popper's item stays in the queue.</li>
+        <li><code>get()</code>, <code>*</code> and <code>-&gt;</code> give direct access to the slot, e.g. <code>::read(sock, p.get(), sizeof(T));</code> or <code>p-&gt;price = 100;</code>.</li>
+        <li>move only: the move constructor nulls out the source handle so a slot can't be committed twice. declaring a move constructor also deletes the copy constructor.</li>
       </ul>
+
 <pre><code>{
     auto p = q.push();      // reserve next slot
     if (p) {
@@ -597,19 +597,18 @@
 
       <h3>benchmarking aids</h3>
       <ul>
-        <li><code>cpu_relax()</code>: <code>_mm_pause()</code> for x86, <code>yield</code> for arm64. included in spin-wait loops.</li>
-        <li><code>pin_to_cpu(cpu)</code>: linux and windows affinity functions. has no effect elsewhere.</li>
-        <li><code>require(ok, what)</code>: outputs and then terminates the programme; still operates with <code>-DNDEBUG</code>.</li>
-        <li><code>self_test()</code>: conducts the verification tests detailed below.</li>
-        <li><code>ops_per_sec(...)</code>: starts the consumer thread on its core. main is pinned to the producer core. it then times the producer-to-join period and returns items per second.</li>
-        <li><code>main</code>: reads cores and item count. it then executes <code>self_test()</code>. the system information header is written. finally, the 3 modes are each benchmarked 10 times. a table is printed and <code>results.csv</code> is generated.</li>
+        <li><code>cpu_relax()</code>: <code>_mm_pause()</code> on x86, <code>yield</code> on arm64. used inside spin-wait loops.</li>
+        <li><code>pin_to_cpu(cpu)</code>: calls the linux or windows affinity function. does nothing on other platforms.</li>
+        <li><code>require(ok, what)</code>: prints a message and exits. still works with <code>-DNDEBUG</code>.</li>
+        <li><code>self_test()</code>: runs the checks listed under validation below.</li>
+        <li><code>ops_per_sec(...)</code>: starts the consumer thread on its core with main pinned to the producer core, times the producer until the consumer joins, and returns items per second.</li>
+        <li><code>main</code>: reads the core numbers and item count, runs <code>self_test()</code>, writes the system info header, then benchmarks each of the 3 modes 10 times, prints a table and writes <code>results.csv</code>.</li>
       </ul>
 
       <h2>benchmarking approach</h2>
       <p>
-        in each benchmarking run, 100 million <code>int64_t</code> items (values 0, 1, 2 etc.) are pushed through the queue in
-        1 of 3 modes. the consumer thread verifies that each item is the expected next value. items per second are then
-        calculated from the first push to the final pop.
+        each run pushes 100 million <code>int64_t</code> items (0, 1, 2 and so on) through the queue in one of 3 modes. the
+        consumer checks that every item is the next expected value, and the run is timed from the first push to the last pop.
       </p>
       <div class="table-wrap">
         <table>
@@ -624,20 +623,20 @@
         </table>
       </div>
       <ul>
-        <li>binding: <code>pin_to_cpu()</code> is used to bind threads to specific cores (<code>pthread_setaffinity_np</code> for linux, <code>SetThreadAffinityMask</code> for windows). without binding, the os reallocates threads between cores, and caches can then become cold.</li>
-        <li>physical cores: hyper-threaded siblings share an l1 cache and so do not represent a true core pair. examine the system layout using <code>lscpu -e</code> (linux) or sysinternals coreinfo (windows).</li>
-        <li>spinning: should a thread determine that the queue is empty/full, it invokes <code>cpu_relax()</code> (pause for x86, yield for arm) and re-attempts to process the queue.</li>
-        <li>timing: <code>std::chrono::steady_clock</code> is used. it commences after the consumer thread has been started and ends following its joining.</li>
-        <li>multiple runs: there are 10 runs per launch. the median throughput is quoted along with a min-max range. an individual run is not representative. often, run 1 is slower as caches are being warmed up and the cpu boosts its clock speed.</li>
+        <li>pinning: <code>pin_to_cpu()</code> ties each thread to a core (<code>pthread_setaffinity_np</code> on linux, <code>SetThreadAffinityMask</code> on windows). without it the os moves threads between cores and the caches go cold.</li>
+        <li>physical cores: hyper-threaded siblings share an l1 cache, so they aren't a real core pair. check the layout with <code>lscpu -e</code> (linux) or sysinternals coreinfo (windows).</li>
+        <li>spinning: when a thread finds the queue empty or full, it calls <code>cpu_relax()</code> (pause on x86, yield on arm) and tries again.</li>
+        <li>timing: <code>std::chrono::steady_clock</code>, started once the consumer thread is running and stopped after it joins.</li>
+        <li>repeats: 10 runs per launch, reporting the median with the min to max range. one run on its own doesn't tell you much, and run 1 is often slower while the caches warm up and the cpu boosts its clock.</li>
       </ul>
 
       <h3>logging results</h3>
       <p>
-        a table is output to the screen. alongside this, the programme itself writes to <code>results.csv</code>. the csv begins
-        with <code>#</code> lines detailing the system configuration. some of this information is automatically populated (cpu
-        type using cpuid, compiler details from its version macros) and some must be manually inputted
-        (<code>kBuildFlags</code> and <code>kNotes</code>):
+        the program prints a table and also writes <code>results.csv</code>. the csv starts with <code>#</code> lines describing
+        the setup. some are filled in automatically (cpu model from cpuid, compiler from its version macros) and some you
+        set by hand (<code>kBuildFlags</code> and <code>kNotes</code>):
       </p>
+
 <pre><code># date: 2026-11-28 18:13:31
 # cpu: &lt;cpu model&gt;
 # os: Windows
@@ -653,17 +652,16 @@ run,mode,ops_per_sec
 
       <h3>plotting</h3>
       <p>
-        <code>plot_results.py</code> uses pandas to analyse the contents of each file named <code>results_*.csv</code> (ignoring
-        the lines beginning with <code>#</code>). median and range statistics are produced for each mode and file. grouped bars
-        on a log scale are then generated using matplotlib. information about the computer configuration (cpu, os, compiler,
-        flags and run sizes) is shown under the graph. the graph is saved as <code>throughput.png</code>. a log scale is used
-        since bulk throughput is around 33x that of single.
+        <code>plot_results.py</code> uses pandas to read every <code>results_*.csv</code> (skipping the <code>#</code> lines),
+        works out the median and range for each mode and file, and draws grouped bars on a log scale with matplotlib. the
+        machine setup (cpu, os, compiler, flags and run sizes) goes under the graph, which is saved as
+        <code>throughput.png</code>. it uses a log scale because bulk is around 33x single.
       </p>
 
       <h2>building and executing</h2>
       <p>
-        fully optimise the build. execute in the folder where you wish <code>results.csv</code> to be saved. supply the
-        consumer and producer core numbers and, optionally, the number of items.
+        build with full optimisation and run it from the folder you want <code>results.csv</code> saved in. pass the consumer
+        and producer core numbers, and optionally the number of items.
       </p>
 
       <h3>windows (mingw g++ from msys2)</h3>
@@ -672,8 +670,8 @@ g++ -std=c++20 -O3 -march=native -DNDEBUG spsc.cpp -o spsc.exe
 .\spsc.exe 0 2
 .\spsc.exe 0 2 1000000   # fast test, 1m items per run</code></pre>
       <p>
-        using msvc (developer powershell): <code>cl /std:c++20 /O2 /EHsc /DNDEBUG spsc.cpp</code>. always build in release mode
-        and not debug mode.
+        with msvc (developer powershell): <code>cl /std:c++20 /O2 /EHsc /DNDEBUG spsc.cpp</code>. always build in release,
+        never debug.
       </p>
 
       <h3>linux and wsl2</h3>
@@ -685,39 +683,39 @@ g++ -std=c++20 -O3 -march=native -DNDEBUG spsc.cpp -o spsc.exe
 ./spsc_tsan 0 2 300000
 g++ -std=c++20 -O1 -g -fsanitize=address,undefined -pthread spsc.cpp -o spsc_asan
 ./spsc_asan 0 2 2000000</code></pre>
-      <p>sanitised builds are 20-50x slower, hence a small number of items is appropriate.</p>
+      <p>sanitised builds run 20 to 50x slower, so use a small item count.</p>
 
       <h3>plotting</h3>
 <pre><code>python -m pip install pandas matplotlib
 python plot_results.py</code></pre>
-      <p>ensure that the same version of python is used. should a <code>(.venv)</code> exist, install into that.</p>
+      <p>install into the same python you run it with. if there's a <code>(.venv)</code>, install into that.</p>
 
       <h3>consistent figures</h3>
       <ul>
-        <li>ensure that the laptop is plugged in and that windows is configured for best performance.</li>
-        <li>close web browsers, games and chat programmes.</li>
-        <li>test various core number combinations (such as <code>0 2</code>, <code>2 4</code> etc.) and record the median of each.</li>
-        <li>optionally, a process can be started at high priority in command prompt by entering <code>start "" /b /wait /high spsc.exe 0 2</code>.</li>
+        <li>keep the laptop plugged in and set windows to best performance.</li>
+        <li>close browsers, games and chat apps.</li>
+        <li>try a few core pairs (like <code>0 2</code> or <code>2 4</code>) and record the median for each.</li>
+        <li>you can also start it at high priority from command prompt with <code>start "" /b /wait /high spsc.exe 0 2</code>.</li>
       </ul>
 
       <h2>validation and issues</h2>
       <p>
-        the queue successfully validates itself. threadsanitizer detects no races, and it immediately detects one when the
-        memory ordering of a single store is relaxed.
+        the queue passes its own self test, threadsanitizer finds no races, and tsan catches one straight away if you relax
+        the memory ordering on a single store.
       </p>
 
       <h3>validation</h3>
       <ul>
-        <li>self-validation occurs before each benchmark. this includes: rounding up of capacity (for example, 3 becomes 4); adding items, refusing a 5th addition, sequential removal, and refusing a removal from an empty queue; 5 rounds of circular addition of heap-allocated <code>std::string</code>s; a string left in the queue to validate destruction; pusher/popper commit, null handling and <code>release()</code>; bulk additions and removals that span the array boundary (including a partial addition to an almost full queue).</li>
-        <li>threadsanitizer: no races detected for any mode.</li>
-        <li>addresssanitizer and undefinedbehaviorsanitizer: no memory leaks, out-of-bounds memory access or undefined behaviour.</li>
-        <li>altering <code>pushCursor_.store(…)</code> to use relaxed memory ordering causes threadsanitizer to detect a race in <code>try_pop()</code>. memory ordering is therefore integral to the operation.</li>
+        <li>a self test runs before every benchmark. it covers capacity rounding (3 becomes 4); pushing items, refusing a 5th push, popping them in order and refusing a pop from an empty queue; 5 laps of heap-allocated <code>std::string</code>s around the ring; a string left in the queue to check the destructor; pusher/popper commit, null handles and <code>release()</code>; and bulk pushes and pops that wrap past the end of the array, including a partial push into an almost full queue.</li>
+        <li>threadsanitizer: no races in any mode.</li>
+        <li>addresssanitizer and undefinedbehaviorsanitizer: no leaks, no out-of-bounds access and no undefined behaviour.</li>
+        <li>changing <code>pushCursor_.store(…)</code> to relaxed makes threadsanitizer report a race in <code>try_pop()</code>, so the ordering really is doing the work.</li>
       </ul>
 
       <h3>design validation</h3>
       <p>
-        on a 2-core xeon cloud vm operating at 2.1 ghz, the best of 5 results (noting that results can be erratic, so only wide
-        variations are significant):
+        on a 2-core xeon cloud vm at 2.1 ghz, best of 5 runs. the numbers jump around a lot there, so only big differences
+        mean anything:
       </p>
       <div class="table-wrap">
         <table>
@@ -725,9 +723,9 @@ python plot_results.py</code></pre>
             <tr><th>alteration</th><th>single mode (m items/s)</th><th>analysis</th></tr>
           </thead>
           <tbody>
-            <tr><td><code>cursor &amp; mask_</code> (retained) v <code>cursor % capacity</code></td><td>~470 v ~250</td><td>retain mask. approx 1.9x faster on this cpu.</td></tr>
-            <tr><td>128-byte v 64-byte padding</td><td>within error</td><td>retaining 128 bytes: suits intel and apple, for a few hundred extra bytes.</td></tr>
-            <tr><td>pause in spin loop v none</td><td>within error</td><td>retaining pause frees a hyper-threaded core-mate and reduces energy consumption.</td></tr>
+            <tr><td><code>cursor &amp; mask_</code> (retained) v <code>cursor % capacity</code></td><td>~470 v ~250</td><td>keep the mask. about 1.9x faster on this cpu.</td></tr>
+            <tr><td>128-byte v 64-byte padding</td><td>within error</td><td>kept 128. it suits intel and apple and only costs a few hundred bytes.</td></tr>
+            <tr><td>pause in spin loop v none</td><td>within error</td><td>kept pause. it frees up the hyper-threaded sibling and uses less power.</td></tr>
           </tbody>
         </table>
       </div>
@@ -750,27 +748,27 @@ python plot_results.py</code></pre>
 
       <h2>constraints and future work</h2>
       <p>
-        whilst the queue is fully realised for one producer and one consumer, most constraints relate to the validation process.
+        the queue is complete for one producer and one consumer. most of the limits are in how i tested it.
       </p>
 
       <h3>constraints</h3>
       <ul>
-        <li>one active handle is permitted per side. were two pushers active simultaneously, they would access the same location. do not combine handles with <code>try_push</code> and/or <code>try_pop</code> where there is an active handle.</li>
-        <li><code>size()</code>, <code>empty()</code> and <code>full()</code> provide instantaneous information which may quickly become outdated during programme execution.</li>
-        <li>capacity is rounded up to the nearest power of two. for example, 1000 locations results in 1024.</li>
-        <li>bulk addition/removal requires types to be copyable and/or movable without exception (<code>is_nothrow_copy_constructible</code> and/or <code>is_nothrow_move_assignable</code>). proxy types must be trivially copyable.</li>
-        <li>although suitable for validation, the benchmark spins and so maintains 100% utilisation on 2 cores for the duration. a genuine pipeline might wish to reduce core utilisation further when idle.</li>
-        <li>only throughput is analysed. there is currently no information regarding item transit time.</li>
+        <li>one active handle per side. two pushers at once would write the same slot. don't mix handles with <code>try_push</code> or <code>try_pop</code> while a handle is active.</li>
+        <li><code>size()</code>, <code>empty()</code> and <code>full()</code> are snapshots and can be out of date by the time you use them.</li>
+        <li>capacity rounds up to a power of two, so asking for 1000 slots gives you 1024.</li>
+        <li>bulk push/pop needs types that copy or move without throwing (<code>is_nothrow_copy_constructible</code> and/or <code>is_nothrow_move_assignable</code>). proxy types have to satisfy <code>ZeroCopyable</code>.</li>
+        <li>the benchmark spins, so it keeps 2 cores at 100% for the whole run. that's fine for testing, but a real pipeline would want to back off when it's idle.</li>
+        <li>i only measured throughput. there's no data yet on how long an item takes to get through.</li>
       </ul>
 
       <h3>future work</h3>
       <ul class="todo">
-        <li>validate and graph several core number combinations.</li>
-        <li>analyse latency, p50 and p99. apply <code>__rdtsc()</code> to each item on addition, and on removal calculate the difference. ensure that the producer adds items at a constant rate so that the queue is not merely full, which avoids a situation where items are simply piling up.</li>
-        <li>integrate a mutex and condition variable queue, alongside the talk's fifo2-fifo4, into the same validation framework.</li>
-        <li>incorporate a large structure (for example a 64-byte quote) to demonstrate proxy superiority over copying.</li>
-        <li>contrast native windows, wsl2 and native linux.</li>
-        <li>employ amd uprof or perf to analyse cache miss rates per item. this will substantiate padding and cached cursor efficacy.</li>
+        <li>test and graph several core pairs.</li>
+        <li>measure latency (p50 and p99): stamp each item with <code>__rdtsc()</code> on push and take the difference on pop. the producer needs to push at a steady rate so the queue isn't just sitting full with items piling up.</li>
+        <li>put a mutex + condition variable queue and the talk's fifo2 to fifo4 into the same benchmark.</li>
+        <li>add a large struct (say a 64-byte quote) to show where proxies beat copying.</li>
+        <li>compare native windows, wsl2 and native linux.</li>
+        <li>use amd uprof or perf to measure cache misses per item, to back up the padding and cached cursor claims with numbers.</li>
       </ul>
 
       <h2>glossary</h2>
@@ -782,32 +780,32 @@ python plot_results.py</code></pre>
           <tbody>
             <tr><td>acquire</td><td>prevents subsequent loads and stores from moving before it. combined with a release store, it ensures that a thread's prior stores are visible to another thread.</td></tr>
             <tr><td><code>alignas(N)</code></td><td>ensures that a variable or class is located at an address divisible by n. padding is added before it.</td></tr>
-            <tr><td>atomic</td><td>treated by other threads as indivisible.</td></tr>
-            <tr><td>cache line</td><td>chunk of memory retained as a single entity in a cpu's cache. x86 cache lines are 64 bytes; apple m-series 128 bytes.</td></tr>
+            <tr><td>atomic</td><td>other threads see it as indivisible.</td></tr>
+            <tr><td>cache line</td><td>the block of memory a cpu cache stores as one unit. 64 bytes on x86, 128 on apple m-series.</td></tr>
             <tr><td>concept</td><td>a c++20 compile-time predicate applied to a type (for instance, <code>ZeroCopyable</code>).</td></tr>
             <tr><td>dereference</td><td>access the value referenced by a pointer. for example, <code>*p</code> and <code>p-&gt;field</code>.</td></tr>
-            <tr><td>explicit</td><td>prevents unspoken type conversion. <code>Fifo&lt;int&gt; q = 1024;</code> is invalid, and handles cannot covertly change into ints.</td></tr>
+            <tr><td>explicit</td><td>stops implicit type conversions. <code>Fifo&lt;int&gt; q = 1024;</code> won't compile, and handles can't silently turn into ints.</td></tr>
             <tr><td>false sharing</td><td>separate variables updated by different threads reside on the same cache line, so the line is repeatedly transferred between cores.</td></tr>
-            <tr><td><code>hardware_destructive_interference_size</code></td><td>minimum separation required between variables to prevent false sharing. for gcc and x86, this is 64 bytes.</td></tr>
-            <tr><td>memcpy and memmove</td><td>functions for duplicating bytes. bulk addition/removal of trivial types compiles to these functions.</td></tr>
-            <tr><td>mutex</td><td>mechanism permitting exclusive thread access to a section of code. threads attempting to lock it must wait.</td></tr>
-            <tr><td>relaxed</td><td>an atomic operation without ordering guarantees. suitable for a thread accessing its own cursor.</td></tr>
-            <tr><td>release</td><td>precludes preceding loads and stores from moving after it. makes values stored by a thread available to another thread that acquire-loads the same variable.</td></tr>
-            <tr><td><code>release()</code> (handle)</td><td>prevents a pusher or popper from committing upon its destruction.</td></tr>
-            <tr><td>seq_cst</td><td>default and most rigorous ordering. all seq_cst operations conform to one global sequence. on x86, this involves a complete fence for stores.</td></tr>
-            <tr><td>smart pointer</td><td>object that behaves as a pointer and handles resources upon going out of scope. the queue's handle facilitates slot commitment.</td></tr>
-            <tr><td>wait-free</td><td>all function calls complete in a finite number of steps irrespective of the other thread's activity.</td></tr>
+            <tr><td><code>hardware_destructive_interference_size</code></td><td>how far apart two variables need to be to avoid false sharing. 64 bytes with gcc on x86.</td></tr>
+            <tr><td>memcpy and memmove</td><td>functions that copy bytes. bulk push/pop of trivial types compiles down to these.</td></tr>
+            <tr><td>mutex</td><td>lets only one thread at a time into a section of code. other threads trying to lock it wait.</td></tr>
+            <tr><td>relaxed</td><td>an atomic operation with no ordering guarantees. fine for a thread reading its own cursor.</td></tr>
+            <tr><td>release</td><td>stops earlier loads and stores from moving after it. what a thread stored before it becomes visible to another thread that acquire-loads the same variable.</td></tr>
+            <tr><td><code>release()</code> (handle)</td><td>stops a pusher or popper from committing when it's destroyed.</td></tr>
+            <tr><td>seq_cst</td><td>the default and strictest ordering. all seq_cst operations follow one global order. on x86 a seq_cst store needs a full fence.</td></tr>
+            <tr><td>smart pointer</td><td>an object that acts like a pointer and cleans up when it goes out of scope. the queue's handle uses this to commit its slot.</td></tr>
+            <tr><td>wait-free</td><td>every call finishes in a bounded number of steps, whatever the other thread is doing.</td></tr>
           </tbody>
         </table>
       </div>
 
       <h2>references</h2>
       <ul>
-        <li>charles frasch, <em>spsc lock-free, wait-free fifo from the ground up</em> (cppcon 2023). <a href="https://github.com/CharlesFrasch/cppcon2023" target="_blank" rel="noopener">code</a>. source of fifo1-fifo5 and comparative data.</li>
-        <li>erik rigtorp, <a href="https://github.com/rigtorp/SPSCQueue" target="_blank" rel="noopener">spscqueue</a>: alternative cached cursor spsc queue.</li>
+        <li>charles frasch, <em>spsc lock-free, wait-free fifo from the ground up</em> (cppcon 2023). <a href="https://github.com/CharlesFrasch/cppcon2023" target="_blank" rel="noopener">code</a>. where fifo1 to fifo5 and the comparison numbers come from.</li>
+        <li>erik rigtorp, <a href="https://github.com/rigtorp/SPSCQueue" target="_blank" rel="noopener">spscqueue</a>: another spsc queue with cached cursors.</li>
         <li>boost.lockfree, <a href="https://www.boost.org/doc/libs/1_82_0/boost/lockfree/spsc_queue.hpp" target="_blank" rel="noopener">spsc_queue</a>.</li>
         <li><a href="https://www.amd.com/en/developer/uprof.html" target="_blank" rel="noopener">amd uprof</a>: windows and linux cpu profiler.</li>
-        <li>further suggested viewing from the talk: fedor pikus, <em>c++ atomics, from basic to advanced</em>; timur doumler, <em>what is low latency c++?</em> (cppnow 2023, parts 1 and 2); robert leahy, <em>taking a byte out of c++</em>.</li>
+        <li>talks recommended at the end of the talk: fedor pikus, <em>c++ atomics, from basic to advanced</em>; timur doumler, <em>what is low latency c++?</em> (cppnow 2023, parts 1 and 2); robert leahy, <em>taking a byte out of c++</em>.</li>
       </ul>
 
       <p class="sign-off">thanks for reading this far. you now know more about cache lines than most people would ever want to. muadh</p>
