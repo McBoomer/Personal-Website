@@ -1247,27 +1247,37 @@ article h3 {
   margin: 22px 0 14px;
 }
 
-/* about page: small copies of the gpu and cpu beside the name */
-.hero-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0 0 14px;
+/* about page: hovering a project card slides its gpu / cpu out from behind the card's outer edge.
+   the clip box sits against the edge, so the canvas looks like it comes out from under the card */
+.peek {
+  position: absolute;
+  top: 50%;
+  width: 230px;
+  height: 130px;
+  margin-top: -65px;
+  overflow: hidden;
+  pointer-events: none;
 }
-.hero-row .hero { margin: 0 24px 0 0; }
-.board.mini {
+.peek.left { right: 100%; }
+.peek.right { left: 100%; }
+.peek canvas {
   display: block;
-  width: 210px;
-  height: 110px;
+  width: 100%;
+  height: 100%;
   color: var(--fg);
-  touch-action: pan-y;
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
 }
-.board.mini.cpu { width: 145px; }
-@media (max-width: 560px) {
-  .hero-row { gap: 0; }
-  .hero-row .hero { margin-right: 4px; }
-  .board.mini { width: 110px; height: 60px; }
-  .board.mini.cpu { width: 76px; }
+.peek.left canvas { transform: translateX(100%); }
+.peek.right canvas { transform: translateX(-100%); }
+.card:hover .peek canvas,
+.card:focus-within .peek canvas {
+  transform: none;
+  opacity: 1;
+}
+/* no room beside the cards on narrow screens */
+@media (max-width: 1120px) {
+  .peek { display: none; }
 }
 
 .board-hero canvas {

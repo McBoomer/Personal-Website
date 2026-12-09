@@ -69,11 +69,7 @@
       </span>
     </div>
 
-    <div class="hero-row">
-      <h1 class="hero">muadh</h1>
-      <canvas class="board mini" role="img" aria-label="a small 3d wireframe of a gpu board"></canvas>
-      <canvas class="board mini cpu" data-model="cpu" role="img" aria-label="a small 3d wireframe of a cpu"></canvas>
-    </div>
+    <h1 class="hero">muadh</h1>
     <p class="status">
       <span class="dot"></span>
       <span>toronto</span> <b id="clock">--:--</b>
@@ -99,13 +95,15 @@
           <span class="card-top"><span class="done">complete</span><span class="app"><img src="assets/img/nvidia.svg" alt="nvidia"></span></span>
           <a class="card-link" href="https://github.com/McBoomer/cuda_h2d_ring" target="_blank" rel="noopener"><b>cuda h2d ring</b></a>
           <span class="desc">part two of the spsc queue: pinned memory so the cpu streams to an h100 gpu zero-copy over pcie.</span>
-          <span class="card-foot"><span class="stat">cuda · h100 · zero-copy</span><a class="docs" href="writing/cuda-h2d-ring/">read the docs →</a></span>
+          <span class="card-foot"><span class="stat">cuda · h100 · zero-copy</span><a class="docs" href="writing/cuda-h2d-ring/">read my notes →</a></span>
+          <span class="peek left" aria-hidden="true"><canvas class="board"></canvas></span>
         </div>
         <div class="card project">
           <span class="card-top"><span class="done">complete</span><span class="app"><img src="assets/img/amd.svg" alt="amd"></span></span>
           <a class="card-link" href="https://github.com/McBoomer/spsc_lock_free" target="_blank" rel="noopener"><b>spsc lock-free fifo</b></a>
           <span class="desc">a lock-free, wait-free queue in c++20, pinned to two cores on an amd ryzen.</span>
-          <span class="card-foot"><span class="stat">3.39b items/s</span></span>
+          <span class="card-foot"><span class="stat">3.39b items/s</span><a class="docs" href="writing/spsc-fifo/">read my notes →</a></span>
+          <span class="peek right" aria-hidden="true"><canvas class="board" data-model="cpu"></canvas></span>
         </div>
       </div>
     </section>

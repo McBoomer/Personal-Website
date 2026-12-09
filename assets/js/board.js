@@ -278,12 +278,23 @@
       draw(now);
       requestAnimationFrame(tick);
     };
-    // only animate while on screen
-    new IntersectionObserver(([e]) => {
+    // the about page's slide-outs replay the swing-in each time their card is hovered or focused
+    // and only animate while slid out: hidden behind the card's edge they still count as on screen
+    const card = cv.closest(".peek") && cv.closest(".card");
+    let inView = false, shown = !card;
+    const update = () => {
       const was = running;
-      running = e.isIntersecting;
+      running = inView && shown;
       if (running && !was) requestAnimationFrame(tick);
-    }).observe(cv);
+    };
+    if (card) {
+      for (const ev of ["mouseenter", "focusin"]) card.addEventListener(ev, () => ((introStart = 0), (shown = true), update()));
+      // keep drawing until the slide back in (0.45s) has finished
+      for (const ev of ["mouseleave", "focusout"])
+        card.addEventListener(ev, () => setTimeout(() => card.matches(":hover, :focus-within") || ((shown = false), update()), 500));
+    }
+    // only animate while on screen
+    new IntersectionObserver(([e]) => ((inView = e.isIntersecting), update())).observe(cv);
   };
 
   document.querySelectorAll("canvas.board").forEach(init);
