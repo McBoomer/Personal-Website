@@ -1247,6 +1247,29 @@ article h3 {
   margin: 22px 0 14px;
 }
 
+/* about page: small copies of the gpu and cpu beside the name */
+.hero-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 14px;
+}
+.hero-row .hero { margin: 0 24px 0 0; }
+.board.mini {
+  display: block;
+  width: 210px;
+  height: 110px;
+  color: var(--fg);
+  touch-action: pan-y;
+}
+.board.mini.cpu { width: 145px; }
+@media (max-width: 560px) {
+  .hero-row { gap: 0; }
+  .hero-row .hero { margin-right: 4px; }
+  .board.mini { width: 110px; height: 60px; }
+  .board.mini.cpu { width: 76px; }
+}
+
 .board-hero canvas {
   display: block;
   width: 100%;

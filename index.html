@@ -69,7 +69,11 @@
       </span>
     </div>
 
-    <h1 class="hero">muadh</h1>
+    <div class="hero-row">
+      <h1 class="hero">muadh</h1>
+      <canvas class="board mini" role="img" aria-label="a small 3d wireframe of a gpu board"></canvas>
+      <canvas class="board mini cpu" data-model="cpu" role="img" aria-label="a small 3d wireframe of a cpu"></canvas>
+    </div>
     <p class="status">
       <span class="dot"></span>
       <span>toronto</span> <b id="clock">--:--</b>
@@ -173,5 +177,6 @@
   <canvas class="sharks" aria-hidden="true" data-sharks="whale:1.15"></canvas>
   <script src="assets/js/main.js"></script>
   <script src="assets/js/sharks.js" defer></script>
+  <script src="assets/js/board.js" defer></script>
 </body>
 </html>
