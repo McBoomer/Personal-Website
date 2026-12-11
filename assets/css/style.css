@@ -780,21 +780,22 @@ section h2 {
 
 .cpu svg {
   overflow: visible;
+  --accent: var(--fg); /* white signals and glow, like the article boards */
 }
 
-.cpu .trace-o { fill: none; stroke: var(--muted); stroke-width: 6.5; stroke-linejoin: round; opacity: 0.55; }
+.cpu .trace-o { fill: none; stroke: var(--fg); stroke-width: 6.5; stroke-linejoin: round; opacity: 0.55; }
 .cpu .trace { fill: none; stroke: var(--code-bg); stroke-width: 4.5; stroke-linejoin: round; }
 .cpu .pulse { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 14; opacity: 0; }
-.cpu .pad { fill: var(--code-bg); stroke: var(--muted); stroke-width: 0.8; }
-.cpu .pad-ring { fill: none; stroke: var(--muted); stroke-width: 2.5; stroke-dasharray: 0.6 1.1; }
-.cpu .pad-hole { fill: var(--bg); stroke: var(--muted); stroke-width: 0.8; }
-.cpu .pin { fill: var(--code-bg); stroke: var(--muted); stroke-width: 0.8; }
-.cpu .side { fill: var(--code-bg); stroke: var(--muted); stroke-width: 1; stroke-linejoin: round; }
+.cpu .pad { fill: var(--code-bg); stroke: var(--fg); stroke-width: 0.8; }
+.cpu .pad-ring { fill: none; stroke: var(--fg); stroke-width: 2.5; stroke-dasharray: 0.6 1.1; }
+.cpu .pad-hole { fill: var(--bg); stroke: var(--fg); stroke-width: 0.8; }
+.cpu .pin { fill: var(--code-bg); stroke: var(--fg); stroke-width: 0.8; }
+.cpu .side { fill: var(--code-bg); stroke: var(--fg); stroke-width: 1; stroke-linejoin: round; }
 .cpu .pkg { fill: color-mix(in srgb, var(--code-bg) 60%, var(--bg)); stroke: var(--fg); stroke-width: 1.2; opacity: 0.95; }
-.cpu .wire { fill: none; stroke: var(--muted); stroke-width: 0.9; }
-.cpu .die { fill: var(--code-bg); stroke: var(--muted); stroke-width: 1; }
-.cpu .mesh { stroke: var(--muted); stroke-width: 0.5; opacity: 0.6; }
-.cpu .ball { fill: none; stroke: var(--muted); stroke-width: 0.7; }
+.cpu .wire { fill: none; stroke: var(--fg); stroke-width: 0.9; }
+.cpu .die { fill: var(--code-bg); stroke: var(--fg); stroke-width: 1; }
+.cpu .mesh { stroke: var(--fg); stroke-width: 0.5; opacity: 0.6; }
+.cpu .ball { fill: none; stroke: var(--fg); stroke-width: 0.7; }
 .cpu .logo { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .cpu .node-label { fill: var(--muted); font-size: 15px; transition: fill 0.2s ease; }
 
@@ -844,6 +845,45 @@ section h2 {
 .cpu-panel .desc {
   margin: 0;
 }
+
+.cpu-panel {
+  position: relative;
+  padding-right: 180px; /* room for the logo stack */
+  padding-bottom: 40px; /* room for the read link */
+}
+
+.cpu-panel .read {
+  position: absolute;
+  right: 22px;
+  bottom: 14px;
+  font-size: 13px;
+}
+
+/* the about page's logo tiles, stacked; the hovered node's logo shuffles to the front */
+.cpu-panel .stack {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  width: 88px;
+  height: 88px;
+}
+
+.cpu-panel .stack .app {
+  --d: min(var(--k, 0), 3); /* past the 4th, tiles tuck in behind it */
+  position: absolute;
+  inset: 0;
+  width: 88px;
+  height: 88px;
+  border-radius: 19px;
+  background: var(--bg); /* the page's own colour in every theme */
+  border: 1px solid color-mix(in srgb, var(--fg) 18%, transparent); /* keeps the tiles apart */
+  z-index: calc(10 - var(--k, 0));
+  transform: translate(calc(var(--d) * -14px), calc(var(--d) * 9px)) rotate(calc(var(--d) * -6deg)) scale(calc(1 - var(--d) * 0.06));
+  transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.cpu-panel .stack .app img { width: 56px; height: 56px; border: 0; border-radius: 0; } /* undo the figure img frame */
+.cpu-panel .stack .app img[src$="amd.svg"] { width: 66px; }
 
 @media (prefers-reduced-motion: reduce) {
   .cpu .node.on .pulse { animation: none; }

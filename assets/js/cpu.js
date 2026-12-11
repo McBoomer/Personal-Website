@@ -6,40 +6,40 @@
 
   // side: 0 top, 1 right, 2 bottom, 3 left. pin: 0..10 along that side.
   const NODES = [
-    { side: 0, pin: 1, name: "concurrency",
+    { side: 0, pin: 1, name: "concurrency", icon: "amd", read: "spsc-fifo/",
       skills: ["lock-free and wait-free queue design", "single-producer / single-consumer protocols", "pinning threads to cores (5.5x faster)"],
       from: [["spsc fifo", "spsc-fifo/"]] },
-    { side: 0, pin: 5, name: "c++20",
+    { side: 0, pin: 5, name: "c++20", icon: "cplusplus", read: "spsc-fifo/",
       skills: ["atomics", "raii handles and if constexpr", "alignas and aligned operator new / delete"],
       from: [["spsc fifo", "spsc-fifo/"], ["amd rocm", "https://github.com/ROCm/rocm-systems"]] },
-    { side: 0, pin: 9, name: "caches",
+    { side: 0, pin: 9, name: "caches", icon: "amd", read: "spsc-fifo/",
       skills: ["false sharing and cache-line padding", "cached cursors to cut cross-core traffic", "keeping hot data on its own line"],
       from: [["spsc fifo", "spsc-fifo/"]] },
-    { side: 1, pin: 1, name: "gpu programming",
+    { side: 1, pin: 1, name: "gpu programming", icon: "nvidia", read: "cuda-h2d-ring/",
       skills: ["cuda on an nvidia cloud gpu", "mapped pinned host memory shared by cpu and gpu", "atomics on both sides of pcie"],
       from: [["cuda h2d ring", "https://github.com/McBoomer/cuda_h2d_ring"]] },
-    { side: 1, pin: 5, name: "gpu architecture",
+    { side: 1, pin: 5, name: "gpu architecture", icon: "nsight", read: "cuda-h2d-ring/",
       skills: ["warps: 32 threads taking a whole batch at once", "a persistent kernel instead of a launch per batch", "profiling with nvidia's tools"],
       from: [["cuda h2d ring", "https://github.com/McBoomer/cuda_h2d_ring"]] },
-    { side: 1, pin: 9, name: "performance",
+    { side: 1, pin: 9, name: "performance", icon: "amd", read: "spsc-fifo/",
       skills: ["benchmarking throughput (3.39b items/s)", "batching pushes and pops (33x faster)", "throughput and tail latency, 10 runs per test"],
       from: [["spsc fifo", "spsc-fifo/"], ["cuda h2d ring", "https://github.com/McBoomer/cuda_h2d_ring"]] },
-    { side: 2, pin: 1, name: "open source",
+    { side: 2, pin: 1, name: "open source", icon: "amd", read: "https://github.com/ROCm/rocm-systems",
       skills: ["run-time log filtering in rocjitsu, amd's gpu emulator", "15 googletest unit tests, 3 in child processes", "no regression across 66 benchmarks on 4 amd gpu architectures"],
       from: [["amd rocm", "https://github.com/ROCm/rocm-systems"]] },
-    { side: 2, pin: 5, name: "sanitizers",
+    { side: 2, pin: 5, name: "sanitizers", icon: "cplusplus", read: "spsc-fifo/",
       skills: ["threadsanitizer for data races", "addresssanitizer for memory errors", "ubsanitizer for undefined behaviour"],
       from: [["spsc fifo", "spsc-fifo/"]] },
-    { side: 2, pin: 9, name: "toolchain",
+    { side: 2, pin: 9, name: "toolchain", icon: "neovim", read: "spsc-fifo/",
       skills: ["linux, bash and neovim", "gcc / g++ and msvc", "git, and getting a pr through review"],
       from: [["spsc fifo", "spsc-fifo/"], ["amd rocm", "https://github.com/ROCm/rocm-systems"]] },
-    { side: 3, pin: 1, name: "systems design",
+    { side: 3, pin: 1, name: "systems design", icon: "rbc", read: "rbc-fraud-training/",
       skills: ["designing a training simulator as a team of 5", "data security and role-based access control", "requirements analysis with rbc's fraud team"],
       from: [["rbc fraud training", "rbc-fraud-training/"]] },
-    { side: 3, pin: 5, name: "operating systems",
+    { side: 3, pin: 5, name: "operating systems", icon: "tux", read: "https://pages.cs.wisc.edu/~remzi/OSTEP/",
       skills: ["processes, scheduling and virtual memory", "locks, condition variables and semaphores", "how the kernel sits under everything above"],
       from: [["ostep (reading now)", "https://pages.cs.wisc.edu/~remzi/OSTEP/"]] },
-    { side: 3, pin: 9, name: "memory ordering",
+    { side: 3, pin: 9, name: "memory ordering", icon: "cplusplus", read: "spsc-fifo/",
       skills: ["acquire / release vs seq_cst", "data races and happens-before", "what the compiler and cpu may reorder"],
       from: [["spsc fifo", "spsc-fifo/"]] },
   ];
@@ -76,7 +76,7 @@
   };
 
   const layers = { traces: el("g", {}), pins: el("g", {}), chip: el("g", {}) };
-  const nodeEls = [];
+  const nodeEls = [], nodePads = [];
 
   for (let side = 0; side < 4; side++) {
     for (let i = 0; i < PINS; i++) {
@@ -113,6 +113,7 @@
       g.setAttribute("aria-label", n.name);
       g.dataset.i = node;
       nodeEls[node] = g;
+      nodePads[node] = g.querySelector(".pad");
     }
   }
 
@@ -178,15 +179,41 @@
     io.observe(svg);
   }
 
-  // pause the moving signal while the chip is off screen, so the svg stops repainting
+  // the same swing-in as the article boards: on first view it comes in from yaw -28°, pitch +10° and settles flat
+  // facing the screen over 1.8s, then stays put. reduced motion just stays flat
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let start = 0, looping = false, done = still;
+  const tilt = (now) => {
+    if (svg.classList.contains("idle")) return void (looping = false);
+    start ||= now;
+    const t = Math.min(1, (now - start) / 1800), left = (1 - t) ** 3; // ease-out cubic
+    svg.style.transform = t < 1 ? `perspective(1400px) rotateX(${10 * left}deg) rotateZ(${-28 * left}deg)` : "";
+    if (t < 1) requestAnimationFrame(tilt);
+    else done = true;
+  };
+  const wake = () => done || looping || ((looping = true), requestAnimationFrame(tilt));
+
+  // pause the moving signal and the camera while the chip is off screen, so the svg stops repainting
   if ("IntersectionObserver" in window)
-    new IntersectionObserver(([e]) => svg.classList.toggle("idle", !e.isIntersecting)).observe(svg);
+    new IntersectionObserver(([e]) => (svg.classList.toggle("idle", !e.isIntersecting), e.isIntersecting && wake())).observe(svg);
+  else wake();
 
   // ---- interaction ----
   const name = document.getElementById("skill-name");
   const list = document.getElementById("skill-list");
   const from = document.getElementById("skill-from");
+  const read = document.getElementById("skill-read");
+  const stack = document.getElementById("skill-icons");
   let active = -1;
+
+  // one logo tile per company, stacked; --k is depth, 0 at the front
+  const tiles = {};
+  for (const n of NODES) if (n.icon && !tiles[n.icon]) {
+    const t = Object.assign(document.createElement("span"), { className: "app" });
+    t.append(Object.assign(document.createElement("img"), { src: `../assets/img/${n.icon}.svg`, alt: "" }));
+    stack.append((tiles[n.icon] = t));
+  }
+  let order = Object.keys(tiles);
 
   const show = (i) => {
     if (i === active) return;
@@ -200,6 +227,13 @@
       if (k) from.append(" · ");
       from.append(Object.assign(document.createElement("a"), { href, textContent: label }, href.startsWith("http") ? { target: "_blank", rel: "noopener" } : {}));
     });
+    // every node links somewhere: my article when there is one, otherwise a good page elsewhere, in a new tab
+    read.href = n.read;
+    const out = n.read.startsWith("http");
+    read.target = out ? "_blank" : "";
+    read.rel = out ? "noopener" : "";
+    order = [n.icon, ...order.filter((k) => k !== n.icon)]; // the node's logo shuffles to the front
+    order.forEach((k, d) => tiles[k].style.setProperty("--k", d));
   };
 
   nodeEls.forEach((g, i) => {
@@ -219,5 +253,25 @@
     show(Math.floor(p * NODES.length));
   };
   addEventListener("scroll", onScroll, { passive: true });
+
+  // the mouse anywhere on the page lights the node whose pad is nearest on screen
+  // (measured from the pads' boxes, which include the swing-in; getScreenCTM ignores css 3d transforms)
+  // it waits for the mouse to rest a moment and holds still over the panel, so you can reach the panel's links
+  const panel = document.querySelector(".cpu-panel");
+  let rest;
+  addEventListener("pointermove", (e) => {
+    clearTimeout(rest);
+    if (e.pointerType !== "mouse" || svg.classList.contains("idle") || panel.contains(e.target)) return;
+    const { clientX: x, clientY: y } = e;
+    rest = setTimeout(() => {
+      let best = 0, bd = Infinity;
+      nodePads.forEach((p, i) => {
+        const r = p.getBoundingClientRect();
+        const d = (r.left + r.width / 2 - x) ** 2 + (r.top + r.height / 2 - y) ** 2;
+        if (d < bd) bd = d, best = i;
+      });
+      show(best);
+    }, 120);
+  }, { passive: true });
   show(0);
 })();
