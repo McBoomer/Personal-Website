@@ -35,7 +35,7 @@
       from: [["spsc fifo", "spsc-fifo/"], ["amd rocm", "https://github.com/ROCm/rocm-systems"]] },
     { side: 3, pin: 1, name: "systems design", icon: "rbc", read: "rbc-fraud-training/",
       skills: ["designing a training simulator as a team of 5", "data security and role-based access control", "requirements analysis with rbc's fraud team"],
-      from: [["rbc fraud training", "rbc-fraud-training/"]] },
+      from: [["rbc fraud proposal", "rbc-fraud-training/"]] },
     { side: 3, pin: 5, name: "operating systems", icon: "tux", read: "https://pages.cs.wisc.edu/~remzi/OSTEP/",
       skills: ["processes, scheduling and virtual memory", "locks, condition variables and semaphores", "how the kernel sits under everything above"],
       from: [["ostep (reading now)", "https://pages.cs.wisc.edu/~remzi/OSTEP/"]] },
@@ -254,24 +254,18 @@
   };
   addEventListener("scroll", onScroll, { passive: true });
 
-  // the mouse anywhere on the page lights the node whose pad is nearest on screen
+  // the mouse near a node's pad (within NEAR px on screen) lights it, a bit more forgiving than hovering the trace
   // (measured from the pads' boxes, which include the swing-in; getScreenCTM ignores css 3d transforms)
-  // it waits for the mouse to rest a moment and holds still over the panel, so you can reach the panel's links
-  const panel = document.querySelector(".cpu-panel");
-  let rest;
+  const NEAR = 70;
   addEventListener("pointermove", (e) => {
-    clearTimeout(rest);
-    if (e.pointerType !== "mouse" || svg.classList.contains("idle") || panel.contains(e.target)) return;
-    const { clientX: x, clientY: y } = e;
-    rest = setTimeout(() => {
-      let best = 0, bd = Infinity;
-      nodePads.forEach((p, i) => {
-        const r = p.getBoundingClientRect();
-        const d = (r.left + r.width / 2 - x) ** 2 + (r.top + r.height / 2 - y) ** 2;
-        if (d < bd) bd = d, best = i;
-      });
-      show(best);
-    }, 120);
+    if (e.pointerType !== "mouse" || svg.classList.contains("idle")) return;
+    let best = -1, bd = NEAR * NEAR;
+    nodePads.forEach((p, i) => {
+      const r = p.getBoundingClientRect();
+      const d = (r.left + r.width / 2 - e.clientX) ** 2 + (r.top + r.height / 2 - e.clientY) ** 2;
+      if (d < bd) bd = d, best = i;
+    });
+    if (best >= 0) show(best);
   }, { passive: true });
   show(0);
 })();
