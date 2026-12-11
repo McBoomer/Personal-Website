@@ -828,10 +828,7 @@ section h2 {
 .cpu-panel {
   min-height: 150px;
   margin-top: 8px;
-  padding: 16px 20px;
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  padding: 16px 0;
 }
 
 .cpu-panel b {
@@ -860,7 +857,7 @@ section h2 {
 
 .cpu-panel .read {
   position: absolute;
-  right: 22px;
+  right: 0;
   bottom: 14px;
   font-size: 13px;
 }
@@ -869,7 +866,7 @@ section h2 {
 .cpu-panel .stack {
   position: absolute;
   top: 18px;
-  right: 22px;
+  right: 0;
   width: 88px;
   height: 88px;
 }
