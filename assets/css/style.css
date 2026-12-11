@@ -247,6 +247,12 @@ time {
   margin: 0 0 24px;
 }
 
+/* a hint tucked right under a section title */
+.aside.hint {
+  font-style: italic;
+  margin-top: -20px;
+}
+
 /* ---------- footer ---------- */
 footer {
   margin-top: 56px;
