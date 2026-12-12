@@ -7,7 +7,7 @@
   <meta name="description" content="computer science student at toronto metropolitan university, into high-performance computing and making cpus and gpus faster.">
   <meta name="author" content="Muadh Khan">
   <link rel="canonical" href="https://www.muadhkhan.dev/">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#191919">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="muadh khan">
   <meta property="og:url" content="https://www.muadhkhan.dev/">
@@ -52,7 +52,7 @@
     
     // apply the saved theme before the page paints, so there's no flash
     try {
-      const t = localStorage.getItem("theme") || "black"; // black is the default
+      const t = localStorage.getItem("theme") || "dark"; // slate is the default
       if (t) document.documentElement.dataset.theme = t;
       const sh = localStorage.getItem("sharks");
       if (sh) document.documentElement.dataset.sharks = sh;

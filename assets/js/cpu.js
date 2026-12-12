@@ -158,8 +158,6 @@
       }, c);
     }
   }
-  el("line", { x1: CX - die, y1: CY - die, x2: CX + die, y2: CY + die, class: "mesh" }, c);
-  el("line", { x1: CX + die, y1: CY - die, x2: CX - die, y2: CY + die, class: "mesh" }, c);
 
   // the logo (same fin as the favicon), facing the screen
   el("path", {

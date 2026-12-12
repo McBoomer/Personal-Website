@@ -16,13 +16,13 @@
   });
 })();
 
-// The theme button opens a small theme menu. "default" is pure black, "aqua" is the dark slate blue.
+// The theme button opens a small theme menu. "slate" (the default) is claude desktop's warm charcoal, "night" is pure black.
 (() => {
   const root = document.documentElement;
   const button = document.getElementById("theme");
   if (!button) return;
 
-  const THEMES = [["default", "black"], ["aqua", "dark"], ["light", "light"]];
+  const THEMES = [["slate", "dark"], ["night", "black"], ["light", "light"]];
   // keep the phone browser bar the same colour as the page
   const bar = document.querySelector('meta[name="theme-color"]');
   const syncBar = () => bar && bar.setAttribute("content", getComputedStyle(document.body).backgroundColor);
@@ -56,7 +56,7 @@
 
   const isOpen = () => menu.classList.contains("open");
   const open = () => {
-    const now = root.dataset.theme || "black";
+    const now = root.dataset.theme || "dark";
     items.forEach(([b, v]) => b.setAttribute("aria-checked", String(v === now)));
     menu.classList.add("open");
     button.setAttribute("aria-expanded", "true");
@@ -268,4 +268,63 @@ window.addEventListener("load", () => {
   const tick = () => { clock.textContent = time.format(new Date()).toLowerCase(); };
   tick();
   setInterval(tick, 15000);
+})();
+
+// the background dot grid, redrawn on a canvas so the cursor can push the dots around:
+// a soft lens follows the pointer and bulges them outward, on every page and theme
+(() => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return; // css dots stay, still
+  const GAP = 22; // grid px (was the css background-size)
+  const root = document.documentElement;
+  const c = Object.assign(document.createElement("canvas"), { className: "ripples" });
+  c.setAttribute("aria-hidden", "true");
+  document.body.prepend(c);
+  root.classList.add("ripple-grid"); // hides the css dots this canvas replaces
+  const ctx = c.getContext("2d");
+  let raf = 0, px = -1e9, py = -1e9;
+
+  const size = () => {
+    const d = devicePixelRatio || 1;
+    c.width = innerWidth * d;
+    c.height = innerHeight * d;
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    frame();
+  };
+  const frame = () => { if (!raf) raf = requestAnimationFrame(draw); };
+
+  addEventListener("pointermove", (e) => {
+    px = e.clientX;
+    py = e.clientY;
+    frame();
+  }, { passive: true });
+  root.addEventListener("pointerleave", () => { px = py = -1e9; frame(); });
+  addEventListener("scroll", frame, { passive: true });
+  addEventListener("resize", size);
+  new MutationObserver(frame).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", frame);
+
+  function draw() {
+    raf = 0;
+    const w = innerWidth, h = innerHeight, sx = scrollX, sy = scrollY;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = getComputedStyle(root).getPropertyValue("--rule");
+    ctx.globalAlpha = 0.75; // a touch softer than the old css dots
+    ctx.beginPath();
+    for (let x = Math.floor((sx - GAP) / GAP) * GAP + GAP / 2 - sx; x < w + GAP; x += GAP) {
+      for (let y = Math.floor((sy - GAP) / GAP) * GAP + GAP / 2 - sy; y < h + GAP; y += GAP) {
+        let dx = 0, dy = 0;
+        // lens: dots bulge away from the pointer
+        const lx = x - px, ly = y - py, ld = Math.hypot(lx, ly) || 1;
+        if (ld < 160) {
+          const k = 10 * Math.exp(-((ld / 60) ** 2));
+          dx += (lx / ld) * k;
+          dy += (ly / ld) * k;
+        }
+        ctx.moveTo(x + dx + 1.5, y + dy);
+        ctx.arc(x + dx, y + dy, 1.5, 0, Math.PI * 2);
+      }
+    }
+    ctx.fill();
+  }
+  size();
 })();

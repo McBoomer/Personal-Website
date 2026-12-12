@@ -1,4 +1,4 @@
-/* ---------- palette: sea mist by day, storm-dark slate by night ---------- */
+/* ---------- palette: sea mist by day, claude-desktop charcoal by night ---------- */
 :root {
   --bg: #dfe3e8;
   --fg: #1c2530;
@@ -12,27 +12,27 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #0d1117;
-  --fg: #d5dde6;
-  --muted: #7e8b9a;
-  --faint: #3a4552;
-  --rule: #1b232d;
-  --code-bg: #141b23;
-  --accent: #9fc1d6;
-  --live: #8fbcc0;
+  --bg: #191919;
+  --fg: #e8e6dc;
+  --muted: #9c9a92;
+  --faint: #4a4944;
+  --rule: #3a3935;
+  --code-bg: #30302e;
+  --accent: #d97757;
+  --live: #c9a27e;
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0d1117;
-    --fg: #d5dde6;
-    --muted: #7e8b9a;
-    --faint: #3a4552;
-    --rule: #1b232d;
-    --code-bg: #141b23;
-    --accent: #9fc1d6;
-    --live: #8fbcc0;
+    --bg: #191919;
+    --fg: #e8e6dc;
+    --muted: #9c9a92;
+    --faint: #4a4944;
+    --rule: #3a3935;
+    --code-bg: #30302e;
+    --accent: #d97757;
+    --live: #c9a27e;
     color-scheme: dark;
   }
 }
@@ -492,6 +492,20 @@ figcaption b {
   color: var(--muted);
   font-size: 13px;
   margin-bottom: 32px;
+}
+
+/* the dot grid redrawn by main.js so the cursor can ripple it; the css dots step aside */
+.ripple-grid body {
+  background-image: none;
+}
+
+.ripples {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
 }
 
 /* ---------- ascii sharks, faded in at the bottom of the home page ----------
