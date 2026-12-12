@@ -284,6 +284,25 @@ article h1 {
   margin-bottom: 40px;
 }
 
+/* sits at the right end of the built-with row */
+.repo-btn {
+  position: relative;
+  margin-left: auto;
+  display: inline-block;
+  padding: 6px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--fg);
+  text-decoration: none;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.repo-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .opener {
   border-left: 2px solid var(--accent);
   padding-left: 16px;
