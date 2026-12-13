@@ -195,7 +195,7 @@
   const fmt = (n) => (n == null ? "–" : n.toLocaleString("en-US"));
 
   // Owner's devices: open any page once with ?me to flag that browser (?notme undoes it). Flagged browsers
-  // still count toward the public numbers; every other browser also bumps an "ext-" counter, shown only to flagged ones.
+  // still count toward the public numbers; every other browser also bumps an "ext-" counter (no longer shown on the page).
   let me = false;
   try {
     const q = new URLSearchParams(location.search);
@@ -207,7 +207,6 @@
     if (!me) count("hit", `ext-${key}`);
     return count("hit", key);
   };
-  const notMe = (key) => (me ? count("get", `ext-${key}`) : Promise.resolve(null));
 
   // On a post: count the view once per page load.
   const post = location.pathname.match(/\/writing\/([\w-]+)\/?$/);
@@ -217,7 +216,6 @@
   const visitors = document.getElementById("visitors");
   if (visitors) {
     hit("visits-home").then((n) => n != null && (visitors.textContent = fmt(5361 + n)));
-    notMe("visits-home").then((n) => n != null && visitors.after(` (${fmt(n)} not you)`));
   }
 
   // On the writing list: views per post. The offsets carry over counts from before this counter.
@@ -226,9 +224,8 @@
     const slug = a.dataset.slug;
     const views = Object.assign(document.createElement("span"), { className: "meta", textContent: "– views" });
     a.closest(".line").append(views);
-    Promise.all([count("get", `views-${slug}`), notMe(`views-${slug}`)]).then(([n, ext]) => {
+    count("get", `views-${slug}`).then((n) => {
       views.textContent = `${fmt(n == null ? n : n + (OFFSET[slug] || 0))} views`;
-      if (ext != null) views.textContent += ` · ${fmt(ext)} not you`;
     });
   });
 })();
