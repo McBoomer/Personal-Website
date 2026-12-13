@@ -12,7 +12,7 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #191919;
+  --bg: #121212;
   --fg: #e8e6dc;
   --muted: #9c9a92;
   --faint: #4a4944;
@@ -25,7 +25,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #191919;
+    --bg: #121212;
     --fg: #e8e6dc;
     --muted: #9c9a92;
     --faint: #4a4944;
@@ -64,6 +64,7 @@
 }
 
 html {
+  zoom: 0.93; /* everything a touch smaller; sizes below are written at full scale */
   -webkit-text-size-adjust: 100%;
   scrollbar-width: none;
 }
@@ -81,9 +82,6 @@ body {
   line-height: 1.7;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
-  /* faint dot grid behind every page */
-  background-image: radial-gradient(var(--rule) 1px, transparent 1px);
-  background-size: 22px 22px;
 }
 
 ::selection {
@@ -513,19 +511,6 @@ figcaption b {
   margin-bottom: 32px;
 }
 
-/* the dot grid redrawn by main.js so the cursor can ripple it; the css dots step aside */
-.ripple-grid body {
-  background-image: none;
-}
-
-.ripples {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-  pointer-events: none;
-}
 
 /* ---------- ascii sharks, faded in at the bottom of the home page ----------
    engine: ascii sharks by drewdi (MIT), https://github.com/stackedlol/ascii-sharks */
@@ -822,6 +807,11 @@ section h2 {
 .cpu svg {
   overflow: visible;
   --accent: var(--fg); /* white signals and glow, like the article boards */
+}
+
+/* pure white lines on the dark themes instead of the warm off-white text colour */
+:is([data-theme="dark"], [data-theme="black"]) .cpu svg {
+  --fg: #fff;
 }
 
 .cpu .trace-o { fill: none; stroke: var(--fg); stroke-width: 6.5; stroke-linejoin: round; opacity: 0.55; }
